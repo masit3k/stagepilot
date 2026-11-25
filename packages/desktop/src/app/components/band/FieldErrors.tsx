@@ -1,22 +1,22 @@
-import type {
-  BandDraftError,
-  BandDraftField,
-} from "../../../../../../src/domain/band/buildBandFromDraft";
+type FieldError<F extends string> = {
+  readonly field: F;
+  readonly message: string;
+};
 
-export function hasFieldError(
-  errors: readonly BandDraftError[],
-  field: BandDraftField,
+export function hasFieldError<F extends string>(
+  errors: readonly FieldError<F>[],
+  field: F,
 ): boolean {
   return errors.some((error) => error.field === field);
 }
 
 /** R9: chyby domény se ukazují u pole, ke kterému patří. */
-export function FieldErrors({
+export function FieldErrors<F extends string>({
   errors,
   field,
 }: {
-  errors: readonly BandDraftError[];
-  field: BandDraftField;
+  errors: readonly FieldError<F>[];
+  field: F;
 }) {
   const messages = [
     ...new Set(

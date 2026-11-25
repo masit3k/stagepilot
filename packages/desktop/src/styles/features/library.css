@@ -63,6 +63,34 @@
 }
 
 /* --------------------------------------------------------------------------
+   Musician form — identity and equipment blocks, each a .lineup-card
+   -------------------------------------------------------------------------- */
+.musician-form {
+  display: grid;
+  gap: var(--sp-7);
+}
+
+.musician-form__instruments {
+  display: grid;
+  gap: var(--sp-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.musician-form__instrument-group {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+/* The global label is a grid; a checkbox would otherwise sit above its text. */
+.musician-form__instrument-group label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+/* --------------------------------------------------------------------------
    Band form lineup rows — fixed columns (amendment A4.2, A4.3)
 
    Scoped to .band-form: the 01 LINEUP rows of the project setup keep their
