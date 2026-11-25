@@ -15,6 +15,7 @@ import {
   findVocal,
   optionLabel,
 } from "./musicianPresetCatalog.js";
+import type { MusicianSource } from "./readMusicianFile.js";
 
 export type MusicianDraftField =
   | "name"
@@ -43,7 +44,8 @@ export type MusicianDraftErrorCode =
   | "OWN_INSTRUMENT_REQUIRED"
   | "VOCAL_REQUIRED"
   | "MONITOR_REQUIRED"
-  | "POWER_SOCKETS_INVALID";
+  | "POWER_SOCKETS_INVALID"
+  | "SECTION_LOCKED";
 
 export type MusicianDraftError = {
   readonly code: MusicianDraftErrorCode;
@@ -56,6 +58,8 @@ export type MusicianDraftContext = {
   /** Id všech muzikantů knihovny malými písmeny (Ruling 16). */
   readonly existingIds: ReadonlySet<string>;
   readonly reservedIds: ReadonlySet<string>;
+  /** Nastaveno při úpravě existujícího souboru (R10). */
+  readonly source?: MusicianSource;
 };
 
 export type MusicianFile = Readonly<Record<string, unknown>>;
@@ -92,6 +96,7 @@ export function buildMusicianDraftContext(args: {
   readonly musicians: readonly unknown[];
   readonly presets: readonly PresetEntity[];
   readonly reservedIds?: readonly string[];
+  readonly source?: MusicianSource;
 }): MusicianDraftContext {
   const existing = args.musicians
     .map(readExistingId)
@@ -102,6 +107,7 @@ export function buildMusicianDraftContext(args: {
     reservedIds: new Set(
       (args.reservedIds ?? []).map((id) => id.trim().toLowerCase()),
     ),
+    ...(args.source ? { source: args.source } : {}),
   };
 }
 
@@ -437,15 +443,140 @@ function composeNewFile(
   };
 }
 
+function collectSectionLockErrors(
+  draft: MusicianDraft,
+  source: MusicianSource,
+): MusicianDraftError[] {
+  return draft.section === source.section
+    ? []
+    : [
+        error(
+          "SECTION_LOCKED",
+          "section",
+          "The section of an existing musician cannot be changed.",
+        ),
+      ];
+}
+
+function isKitUnchanged(draft: MusicianDraft, source: MusicianSource): boolean {
+  return (
+    JSON.stringify(toPersistedDrumSetup(draft.kit)) ===
+    JSON.stringify(toPersistedDrumSetup(source.original.kit))
+  );
+}
+
+function pickRaw(
+  rawItem: unknown | null,
+  unchanged: boolean,
+  fresh: Record<string, unknown>,
+): Record<string, unknown> {
+  return unchanged && isRecord(rawItem) ? rawItem : fresh;
+}
+
+function composeEditedPresets(
+  draft: MusicianDraft,
+  source: MusicianSource,
+  catalog: MusicianPresetCatalog,
+): unknown[] {
+  const { rawItems, original } = source;
+  const items: unknown[] = [];
+  if (source.section === "drums") {
+    items.push(
+      pickRaw(rawItems.kit, isKitUnchanged(draft, source), {
+        kind: "drum_setup",
+        setup: toPersistedDrumSetup(draft.kit),
+      }),
+    );
+  }
+  for (const ref of draft.instrumentRefs) {
+    const id = findInstrument(catalog, ref)?.id ?? ref;
+    items.push(rawItems.instruments[id] ?? { kind: "preset", ref });
+  }
+  if (draft.vocalRef !== null) {
+    items.push(
+      pickRaw(rawItems.vocal, draft.vocalRef === original.vocalRef, {
+        kind: "preset",
+        ref: draft.vocalRef,
+      }),
+    );
+  }
+  if (draft.monitorRef !== null) {
+    items.push(
+      pickRaw(rawItems.monitor, draft.monitorRef === original.monitorRef, {
+        kind: "monitor",
+        ref: draft.monitorRef,
+      }),
+    );
+  }
+  return [...items, ...rawItems.unknown];
+}
+
+function without(
+  record: Readonly<Record<string, unknown>>,
+  key: string,
+): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
+}
+
+function applyEditedPower(
+  file: Record<string, unknown>,
+  draft: MusicianDraft,
+  source: MusicianSource,
+): Record<string, unknown> {
+  if (draft.powerSockets.trim() === source.original.powerSockets) return file;
+  const requirements = isRecord(source.raw.requirements)
+    ? source.raw.requirements
+    : {};
+  const sockets = parseSockets(draft.powerSockets);
+  if (sockets === null) {
+    const rest = without(requirements, "power");
+    return Object.keys(rest).length === 0
+      ? without(file, "requirements")
+      : { ...file, requirements: rest };
+  }
+  const power = isRecord(requirements.power) ? requirements.power : {};
+  return {
+    ...file,
+    requirements: {
+      ...requirements,
+      power: { ...power, voltage: power.voltage ?? POWER_VOLTAGE, sockets },
+    },
+  };
+}
+
+function composeEditedFile(
+  draft: MusicianDraft,
+  source: MusicianSource,
+  catalog: MusicianPresetCatalog,
+): MusicianFile {
+  const { original } = source;
+  let file: Record<string, unknown> = { ...source.raw };
+  if (draft.firstName.trim() !== original.firstName.trim()) {
+    file.firstName = draft.firstName.trim();
+  }
+  if (draft.lastName.trim() !== original.lastName.trim()) {
+    file.lastName = draft.lastName.trim();
+  }
+  if (draft.gender !== original.gender) {
+    file =
+      draft.gender === "unspecified"
+        ? without(file, "gender")
+        : { ...file, gender: draft.gender };
+  }
+  file.presets = composeEditedPresets(draft, source, catalog);
+  return applyEditedPower(file, draft, source);
+}
+
 export function buildMusicianFile(
   draft: MusicianDraft,
   context: MusicianDraftContext,
 ): BuildMusicianFileResult {
-  const { catalog } = context;
+  const { catalog, source } = context;
   const errors = [
     ...collectNameErrors(draft),
-    ...collectIdErrors(draft, context),
-    ...collectSectionErrors(draft),
+    ...(source
+      ? collectSectionLockErrors(draft, source)
+      : [...collectIdErrors(draft, context), ...collectSectionErrors(draft)]),
     ...collectKitErrors(draft),
     ...collectPresetRefErrors(draft, catalog),
     ...collectSelectionErrors(draft, catalog),
@@ -456,6 +587,14 @@ export function buildMusicianFile(
   ];
   if (errors.length > 0 || draft.section === null) {
     return { ok: false, errors };
+  }
+  if (source) {
+    return {
+      ok: true,
+      id: source.id,
+      section: source.section,
+      file: composeEditedFile(draft, source, catalog),
+    };
   }
   const id = deriveMusicianId(draft.firstName, draft.lastName);
   return {
