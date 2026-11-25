@@ -6,7 +6,7 @@ import {
   buildMusicianFile,
 } from "../../../../../src/domain/musician/buildMusicianFile";
 import type { MusicianDraft } from "../../../../../src/domain/musician/musicianDraft";
-import { describeApiError } from "./bandsApi";
+import { describeApiError, toJsonFile } from "./bandsApi";
 import { TAURI_COMMANDS } from "./tauriCommands";
 
 // Co? Jediná cesta desktopu k zápisu muzikanta (spec R11).
@@ -45,10 +45,6 @@ export type SaveMusicianDraftResult =
       readonly kind: "writeFailed";
       readonly message: string;
     };
-
-function toJsonFile(value: unknown): string {
-  return `${JSON.stringify(value, null, 2)}\n`;
-}
 
 /**
  * R11: doména postaví soubor muzikanta; při chybách se nezapíše nic. Chyby
