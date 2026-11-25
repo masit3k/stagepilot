@@ -63,12 +63,14 @@ export function BandLineupSection({
   errors,
   canSing,
   onChange,
+  onAddMusician,
 }: {
   form: BandFormState;
   musicians: readonly Musician[];
   errors: readonly BandDraftError[];
   canSing: CanSing;
   onChange: BandFormUpdate;
+  onAddMusician?: () => void;
 }) {
   const byId = new Map(musicians.map((musician) => [musician.id, musician]));
   const labelOf: LabelOf = (musicianId) => {
@@ -84,6 +86,17 @@ export function BandLineupSection({
           icon={<Info size={22} />}
           title="No musicians in your library yet"
           description="A band can be saved with just its name and code. The lineup is filled in once the library has musicians."
+          action={
+            onAddMusician ? (
+              <button
+                type="button"
+                className="button-primary"
+                onClick={onAddMusician}
+              >
+                New musician
+              </button>
+            ) : undefined
+          }
         />
       ) : (
         <div className="lineup-rows">
