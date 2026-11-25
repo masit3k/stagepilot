@@ -412,6 +412,57 @@ fn write_contact_at(contacts_dir: &Path, contact_id: &str, json: &str) -> Result
     write_catalog_json(contacts_dir, &path, json, "CONTACT_WRITE_FAILED")
 }
 
+/// Sections a musician file may be written to (musician editor spec R4, R11).
+const MUSICIAN_SECTIONS: [&str; 5] = ["drums", "bass", "guitar", "keys", "vocs"];
+/// Every role folder the catalog loader reads; an id in any of them is taken.
+const MUSICIAN_ROLE_DIRS: [&str; 6] = ["drums", "bass", "guitar", "keys", "vocs", "talkback"];
+
+/// Writes `catalog/musicians/<group>/<id>.json` (musician editor spec R11).
+/// The domain has already validated the musician; this only guards the file
+/// system: a safe id, JSON naming that id, one of the five sections, no second
+/// file for an id on create and no new file on update. The original text is
+/// written so the key order chosen by the domain survives.
+fn write_musician_at(
+    musicians_dir: &Path,
+    musician_id: &str,
+    json: &str,
+    expect_new: bool,
+) -> Result<(), ApiError> {
+    const CODE: &str = "MUSICIAN_WRITE_FAILED";
+    ensure_safe_entity_id(musician_id, CODE)?;
+    ensure_json_matches_id(musician_id, json, CODE)?;
+    let value: Value = serde_json::from_str(json)
+        .map_err(|err| api_error(CODE, format!("JSON for '{}' is not valid ({})", musician_id, err)))?;
+    let group = value.get("group").and_then(|v| v.as_str()).unwrap_or("");
+    if !MUSICIAN_SECTIONS.contains(&group) {
+        return Err(api_error(
+            CODE,
+            format!("Section '{}' is not one of drums, bass, guitar, keys, vocs.", group),
+        ));
+    }
+    let file_name = format!("{}.json", musician_id);
+    let section_dir = musicians_dir.join(group);
+    let path = section_dir.join(&file_name);
+    if expect_new {
+        if let Some(taken) = MUSICIAN_ROLE_DIRS
+            .iter()
+            .map(|role| musicians_dir.join(role).join(&file_name))
+            .find(|candidate| candidate.exists())
+        {
+            return Err(api_error(
+                "MUSICIAN_EXISTS",
+                format!("A musician already exists at {}.", taken.display()),
+            ));
+        }
+    } else if !path.exists() {
+        return Err(api_error(
+            "MUSICIAN_NOT_FOUND",
+            format!("Musician file {} was not found.", path.display()),
+        ));
+    }
+    write_catalog_json(&section_dir, &path, json, CODE)
+}
+
 /// One project that keeps a band from being deleted (band editor amendment A3).
 /// `kind` and the camelCase keys are the contract `bandDeletion.ts` parses.
 #[derive(Debug, PartialEq, Serialize)]
@@ -1322,6 +1373,16 @@ fn write_contact(app: tauri::AppHandle, contact_id: String, json: String) -> Res
 }
 
 #[tauri::command]
+fn write_musician(
+    app: tauri::AppHandle,
+    musician_id: String,
+    json: String,
+    expect_new: bool,
+) -> Result<(), ApiError> {
+    write_musician_at(&catalog_entity_dir(&app, "musicians")?, &musician_id, &json, expect_new)
+}
+
+#[tauri::command]
 fn delete_band(
     app: tauri::AppHandle,
     band_id: String,
@@ -2070,6 +2131,7 @@ pub fn run() {
             read_contact,
             write_band,
             write_contact,
+            write_musician,
             delete_band,
             read_project,
             save_project,
@@ -2097,7 +2159,7 @@ mod tests {
     use super::{
         delete_band_at, list_catalog_musicians_at, load_preset_catalog_at, open_path,
         parse_node_export_response, read_catalog_entity_at, read_musician_defaults_at,
-        resolve_workspace_root, write_band_at, write_contact_at, write_musician_default_at,
+        resolve_workspace_root, write_band_at, write_contact_at, write_musician_at, write_musician_default_at,
         BandUsage,
     };
     use std::{
@@ -2493,5 +2555,107 @@ mod tests {
             unreadable,
             serde_json::json!({ "kind": "unreadable", "file": "b.json", "message": "bad" })
         );
+    }
+
+    fn musician_json(id: &str, group: &str) -> String {
+        format!(
+            "{{\n  \"id\": \"{}\",\n  \"firstName\": \"Magda\",\n  \"lastName\": \"Řehořová\",\n  \"group\": \"{}\",\n  \"presets\": []\n}}\n",
+            id, group
+        )
+    }
+
+    #[test]
+    fn write_musician_creates_the_file_in_its_section_folder() {
+        let dir = temp_test_dir("musician-create");
+        let json = musician_json("rehorova_magda", "vocs");
+        write_musician_at(&dir, "rehorova_magda", &json, true).expect("create");
+        let written = fs::read_to_string(dir.join("vocs/rehorova_magda.json")).expect("read back");
+        assert_eq!(written, json);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_musician_rejects_ids_that_are_not_safe_file_names() {
+        let dir = temp_test_dir("musician-unsafe");
+        for id in ["Řehořová", "../evil", "", ".hidden"] {
+            let err = write_musician_at(&dir, id, &musician_json(id, "vocs"), true).expect_err(id);
+            assert_eq!(err.code, "MUSICIAN_WRITE_FAILED", "{}", id);
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_musician_rejects_json_whose_id_does_not_match() {
+        let dir = temp_test_dir("musician-id-mismatch");
+        let err = write_musician_at(&dir, "rehorova_magda", &musician_json("someone_else", "vocs"), true)
+            .expect_err("mismatch");
+        assert_eq!(err.code, "MUSICIAN_WRITE_FAILED");
+        assert!(!dir.join("vocs").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_musician_rejects_a_section_outside_the_five() {
+        let dir = temp_test_dir("musician-bad-section");
+        for group in ["talkback", "Vocs", "lead"] {
+            let err = write_musician_at(&dir, "rehorova_magda", &musician_json("rehorova_magda", group), true)
+                .expect_err(group);
+            assert_eq!(err.code, "MUSICIAN_WRITE_FAILED", "{}", group);
+        }
+        let no_group = "{\"id\":\"rehorova_magda\",\"presets\":[]}";
+        let err = write_musician_at(&dir, "rehorova_magda", no_group, true).expect_err("no group");
+        assert_eq!(err.code, "MUSICIAN_WRITE_FAILED");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_musician_refuses_a_new_musician_whose_id_exists_in_any_section() {
+        let dir = temp_test_dir("musician-exists");
+        fs::create_dir_all(dir.join("drums")).expect("drums dir");
+        fs::write(dir.join("drums/rehorova_magda.json"), "{}").expect("seed drums");
+        let err = write_musician_at(&dir, "rehorova_magda", &musician_json("rehorova_magda", "vocs"), true)
+            .expect_err("exists in drums");
+        assert_eq!(err.code, "MUSICIAN_EXISTS");
+        assert!(!dir.join("vocs/rehorova_magda.json").exists());
+        fs::create_dir_all(dir.join("talkback")).expect("talkback dir");
+        fs::write(dir.join("talkback/tb_only.json"), "{}").expect("seed talkback");
+        let err = write_musician_at(&dir, "tb_only", &musician_json("tb_only", "vocs"), true)
+            .expect_err("exists in talkback");
+        assert_eq!(err.code, "MUSICIAN_EXISTS");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_musician_update_overwrites_the_existing_file() {
+        let dir = temp_test_dir("musician-update");
+        fs::create_dir_all(dir.join("vocs")).expect("vocs dir");
+        fs::write(dir.join("vocs/rehorova_magda.json"), "{}").expect("seed");
+        let json = musician_json("rehorova_magda", "vocs");
+        write_musician_at(&dir, "rehorova_magda", &json, false).expect("update");
+        assert_eq!(fs::read_to_string(dir.join("vocs/rehorova_magda.json")).expect("read"), json);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_musician_update_refuses_a_missing_file() {
+        let dir = temp_test_dir("musician-update-missing");
+        let err = write_musician_at(&dir, "rehorova_magda", &musician_json("rehorova_magda", "vocs"), false)
+            .expect_err("missing");
+        assert_eq!(err.code, "MUSICIAN_NOT_FOUND");
+        assert!(!dir.join("vocs/rehorova_magda.json").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_musician_update_never_creates_a_file_in_another_section() {
+        let dir = temp_test_dir("musician-update-other-section");
+        fs::create_dir_all(dir.join("drums")).expect("drums dir");
+        fs::write(dir.join("drums/rehorova_magda.json"), "{}").expect("seed drums");
+        let err = write_musician_at(&dir, "rehorova_magda", &musician_json("rehorova_magda", "vocs"), false)
+            .expect_err("folder does not match group");
+        assert_eq!(err.code, "MUSICIAN_NOT_FOUND");
+        assert!(!dir.join("vocs/rehorova_magda.json").exists());
+        assert_eq!(fs::read_to_string(dir.join("drums/rehorova_magda.json")).expect("read"), "{}");
+        let _ = fs::remove_dir_all(&dir);
     }
 }
