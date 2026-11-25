@@ -596,4 +596,60 @@ describe("resolveEffectiveProjectSetup", () => {
     ).toThrow(/Missing monitor preset reference "does_not_exist"/);
   });
 
+  // Charakterizace (spec 2026-11-24, Známá omezení): chování se jen pojmenovává, nemění.
+  it("keeps a slot override that targets an input the musician no longer has (known limitation)", () => {
+    const band: Band = {
+      id: "band",
+      name: "Band",
+      bandLeader: "gtr-1",
+      defaultLineup: { guitar: ["gtr-1"] },
+      defaultOverlays: { leadVocals: [], backVocals: [] },
+    };
+    const guitarist: Musician = {
+      id: "gtr-1",
+      firstName: "Guitar",
+      lastName: "Player",
+      group: "guitar",
+      presets: [{ kind: "preset", ref: "el_guitar_mic" }],
+    };
+    const project: Project = {
+      id: "p-stale-slot-override",
+      bandRef: "band",
+      purpose: "generic",
+      documentDate: "2026-01-01",
+      lineup: {
+        guitar: {
+          musicianId: "gtr-1",
+          presetOverride: {
+            inputs: {
+              update: [{ key: "el_guitar_xlr", note: "Line 6 HX" }],
+              remove: ["el_guitar_xlr"],
+            },
+          },
+        },
+      },
+    };
+    const presets: Record<string, PresetEntity> = {
+      el_guitar_mic: {
+        type: "preset",
+        id: "el_guitar_mic",
+        label: "Electric guitar",
+        group: "guitar",
+        inputs: [{ key: "el_guitar_mic", label: "Electric guitar", group: "guitar" }],
+      } as PresetEntity,
+    };
+
+    const resolved = resolveEffectiveProjectSetup({
+      project,
+      band,
+      bandLeaderId: "gtr-1",
+      getMusicianById: () => guitarist,
+      getPresetByRef: (ref) => presets[ref],
+    });
+
+    const inputs = resolved.byMusicianId.get("gtr-1")?.inputs ?? [];
+    expect(inputs.map((input) => input.key)).toEqual(["el_guitar_mic"]);
+    expect(inputs.some((input) => input.note === "Line 6 HX")).toBe(false);
+  });
+
 });
