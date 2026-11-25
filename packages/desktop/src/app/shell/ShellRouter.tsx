@@ -2,6 +2,7 @@ import {
   ChooseProjectTypePage,
   LibraryBandFormPage,
   LibraryBandsPage,
+  LibraryMusiciansPage,
   NewEventProjectPage,
   NewGenericProjectPage,
   ProjectInputsPage,
@@ -167,6 +168,9 @@ export function ShellRouter({
   }
   if (pathname === "/library" || pathname === "/library/bands") {
     return <LibraryBandsPage navigate={navigate} registerNavigationGuard={registerNavigationGuard} />;
+  }
+  if (pathname === "/library/musicians") {
+    return <LibraryMusiciansPage navigate={navigate} registerNavigationGuard={registerNavigationGuard} />;
   }
   if (libraryBandDetailId) {
     const bandId = libraryBandDetailId === NEW_BAND_ROUTE_SEGMENT ? null : libraryBandDetailId;

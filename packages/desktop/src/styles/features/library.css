@@ -31,6 +31,16 @@
   width: 100%;
 }
 
+.library-tabs {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.library-tabs__tab--active {
+  font-weight: 600;
+  border-bottom: 2px solid var(--color-primary);
+}
+
 /* --------------------------------------------------------------------------
    Band form — four blocks stacked, each a .lineup-card (band editor spec R12)
    -------------------------------------------------------------------------- */

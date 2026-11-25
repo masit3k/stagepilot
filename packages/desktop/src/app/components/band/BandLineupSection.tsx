@@ -27,7 +27,7 @@ import { FieldErrors } from "./FieldErrors";
 type LabelOf = (musicianId: string) => string;
 
 /** A1: skupina `vocs` je v editoru kapely LEAD VOCS. */
-function groupLabel(role: LineupRole): string {
+export function groupLabel(role: LineupRole): string {
   return role === "vocs" ? "LEAD VOCS" : getRoleDisplayName(role);
 }
 
