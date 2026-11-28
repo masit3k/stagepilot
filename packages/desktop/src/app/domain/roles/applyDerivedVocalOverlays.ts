@@ -2,7 +2,10 @@ import type {
   Musician,
   PresetEntity,
 } from "../../../../../../src/domain/model/types";
-import { deriveVocalOverlaysFromLineup } from "../../../../../../src/domain/project/deriveVocalOverlaysFromLineup";
+import {
+  type PreviousVocalLineup,
+  deriveVocalOverlaysFromLineup,
+} from "../../../../../../src/domain/project/deriveVocalOverlaysFromLineup";
 import { resolveMusicianHasVocalCapability } from "../../../../../../src/domain/project/resolveMusicianHasVocalCapability";
 
 export type DerivedVocalOverlayResult = {
@@ -17,9 +20,11 @@ export type DerivedVocalOverlayResult = {
  * sestavy udělá predikát „umí zpívat" a předá ho
  * `deriveVocalOverlaysFromLineup`.
  *
- * Proč zvlášť? Volají to dvě cesty na `ProjectSetupPage` — změna lineupu
- * (`setRoleSlots`) a přepočet při otevření projektu — a obě potřebují stejné
- * složení predikátu z `presetCatalog`. Doména sama katalog znát nesmí.
+ * Proč zvlášť? Volá to `ProjectSetupPage` při změně sestavy (s `previous` =
+ * stav před změnou) a v renderu (s `previous` = současný stav, jen průnik
+ * s výběrem). Obě cesty potřebují stejné složení predikátu z `presetCatalog`.
+ * Doména sama katalog znát nesmí. `previous` se předává doméně beze změny;
+ * chybí-li, je to plná derivace.
  *
  * `enforceVocalSelectionInvariant` se tady nevolá: derivace lead vokalisty
  * z kandidátů na back odečítá, takže invariant je splněný konstrukcí a druhé
@@ -31,6 +36,7 @@ export function applyDerivedVocalOverlays(args: {
   leadVocalIds: readonly string[];
   backVocalIds: readonly string[];
   presetCatalog: Record<string, PresetEntity | undefined>;
+  previous?: PreviousVocalLineup;
 }): DerivedVocalOverlayResult {
   const musicianById = new Map(
     args.lineupMusicians.map((musician) => [musician.id, musician]),
@@ -40,6 +46,7 @@ export function applyDerivedVocalOverlays(args: {
     lineupMusicianIds: args.lineupMusicians.map((musician) => musician.id),
     leadVocalIds: args.leadVocalIds,
     backVocalIds: args.backVocalIds,
+    previous: args.previous,
     canSing: (musicianId) => {
       const musician = musicianById.get(musicianId);
       return musician

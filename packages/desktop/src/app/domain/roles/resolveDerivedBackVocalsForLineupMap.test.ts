@@ -45,6 +45,7 @@ function derive(args: {
   lineup?: Record<string, unknown>;
   leadVocalIds?: string[];
   backVocalIds?: string[];
+  previous?: { lineup: Record<string, unknown>; leadVocalIds: string[] };
 }) {
   return resolveDerivedBackVocalsForLineupMap({
     lineup: (args.lineup ?? USER_LINEUP) as never,
@@ -52,6 +53,12 @@ function derive(args: {
     presetCatalog: PRESETS,
     leadVocalIds: args.leadVocalIds ?? ["krecmerova_eliska"],
     backVocalIds: args.backVocalIds ?? [],
+    previous: args.previous
+      ? {
+          lineup: args.previous.lineup as never,
+          leadVocalIds: args.previous.leadVocalIds,
+        }
+      : undefined,
   });
 }
 
@@ -111,5 +118,41 @@ describe("resolveDerivedBackVocalsForLineupMap", () => {
 
   it("returns nothing for an empty lineup", () => {
     expect(derive({ lineup: {}, leadVocalIds: [] }).backVocalIds).toEqual([]);
+  });
+
+  it("keeps a stored selection that leaves out a singer when a project is reopened", () => {
+    const result = derive({
+      backVocalIds: ["zidek_jakub"],
+      previous: { lineup: USER_LINEUP, leadVocalIds: ["krecmerova_eliska"] },
+    });
+
+    expect(result.backVocalIds).toEqual(["zidek_jakub"]);
+    expect(result.didChange).toBe(false);
+  });
+
+  it("drops stored ids outside the lineup and the lead when a project is reopened", () => {
+    const result = derive({
+      backVocalIds: ["krecmerova_eliska", "skalicka_vit", "plasil_pavel"],
+      previous: { lineup: USER_LINEUP, leadVocalIds: ["krecmerova_eliska"] },
+    });
+
+    expect(result.backVocalIds).toEqual(["plasil_pavel"]);
+    expect(result.didChange).toBe(true);
+  });
+
+  it("appends a singer who joined the lineup", () => {
+    const lineupBefore = {
+      drums: USER_LINEUP.drums,
+      bass: USER_LINEUP.bass,
+      guitar: USER_LINEUP.guitar,
+      vocs: USER_LINEUP.vocs,
+    };
+    const result = derive({
+      backVocalIds: ["plasil_pavel"],
+      previous: { lineup: lineupBefore, leadVocalIds: ["krecmerova_eliska"] },
+    });
+
+    // krecmer_matej zpívá a v sestavě byl i předtím, takže se nevrací.
+    expect(result.backVocalIds).toEqual(["plasil_pavel", "zidek_jakub"]);
   });
 });

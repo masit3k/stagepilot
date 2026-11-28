@@ -58,12 +58,19 @@ function apply(args: {
   lineupIds: string[];
   leadVocalIds: string[];
   backVocalIds?: string[];
+  previous?: { lineupIds: string[]; leadVocalIds: string[] };
 }) {
   return applyDerivedVocalOverlays({
     lineupMusicians: args.lineupIds.map(musician),
     leadVocalIds: args.leadVocalIds,
     backVocalIds: args.backVocalIds ?? [],
     presetCatalog: PRESET_CATALOG,
+    previous: args.previous
+      ? {
+          lineupMusicianIds: args.previous.lineupIds,
+          leadVocalIds: args.previous.leadVocalIds,
+        }
+      : undefined,
   });
 }
 
@@ -125,5 +132,32 @@ describe("applyDerivedVocalOverlays", () => {
     expect(
       apply({ lineupIds: NON_SINGER_IDS, leadVocalIds: [] }).backVocalIds,
     ).toEqual([]);
+  });
+
+  it("keeps a singer the user removed out of back vocals while the lineup stays", () => {
+    const lineupIds = ["plasil_pavel", "krecmer_matej", "zidek_jakub"];
+    expect(
+      apply({
+        lineupIds,
+        leadVocalIds: [],
+        backVocalIds: ["zidek_jakub"],
+        previous: { lineupIds, leadVocalIds: [] },
+      }),
+    ).toEqual({
+      leadVocalIds: [],
+      backVocalIds: ["zidek_jakub"],
+      didChange: false,
+    });
+  });
+
+  it("appends a singer who joined the lineup after the kept selection", () => {
+    expect(
+      apply({
+        lineupIds: ["krecmer_matej", "zidek_jakub"],
+        leadVocalIds: [],
+        backVocalIds: ["krecmer_matej"],
+        previous: { lineupIds: ["krecmer_matej"], leadVocalIds: [] },
+      }).backVocalIds,
+    ).toEqual(["krecmer_matej", "zidek_jakub"]);
   });
 });

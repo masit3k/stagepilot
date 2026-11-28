@@ -17,16 +17,19 @@ import {
  * leží v uloženém projektu i ve stavu obrazovky `01 LINEUP`.
  *
  * Proč zvlášť od `applyDerivedVocalOverlays`? Ten bere hotové `Musician[]`.
- * `ProjectSetupPage` je potřebuje na dvou místech, ale jen na jednom je má:
- * v renderu z mema `selectedTemplateMusicians`, zatímco init efekt (hydratace
- * uloženého projektu) drží jen `LineupMap` a `BandSetupData`. Baseline pro
- * dirty-tracking se staví právě tam, a musí se postavit z derivovaného stavu —
- * jinak by otevření projektu uloženého podle starého pravidla („dědí se jen
- * role, kterou předchůdce držel") vypadalo jako uživatelova editace.
+ * Tahle funkce slouží init efektu (hydratace uloženého projektu, drží jen
+ * `LineupMap` a `BandSetupData`) a handlerům změny sestavy, které mají
+ * `LineupMap`. Baseline pro dirty-tracking se staví právě v init efektu,
+ * a musí se postavit z derivovaného stavu — jinak by otevření projektu
+ * vypadalo jako uživatelova editace.
  *
- * Pořadí je `ROLE_ORDER` (`getUniqueSelectedMusicians`), ne pořadí klíčů
- * v JSON: musí být deterministické, aby se uložený projekt neměnil při každém
- * otevření. Pořadí vokálů na PDF tohle neurčuje — o to se stará poziční had
+ * `previous` je sestava a lead před změnou; chybí = plná derivace (projekt
+ * bez klíče `backVocals`).
+ *
+ * `ROLE_ORDER` (`getUniqueSelectedMusicians`), ne pořadí klíčů v JSON,
+ * určuje pořadí připojených nováčků: musí být deterministické, aby se uložený
+ * projekt neměnil při každém otevření. Uložený výběr si drží své pořadí.
+ * Pořadí vokálů na PDF tohle neurčuje — o to se stará poziční had
  * (`vocalOrderRank` v `buildDocument`).
  */
 export function resolveDerivedBackVocalsForLineupMap(args: {
@@ -35,6 +38,10 @@ export function resolveDerivedBackVocalsForLineupMap(args: {
   presetCatalog: Record<string, PresetEntity | undefined>;
   leadVocalIds: readonly string[];
   backVocalIds: readonly string[];
+  previous?: {
+    readonly lineup: LineupMap;
+    readonly leadVocalIds: readonly string[];
+  };
 }): DerivedVocalOverlayResult {
   const lineupMusicianIds = getUniqueSelectedMusicians(args.lineup, ROLE_ORDER);
   const groupByMusicianId = resolveGroupByMusicianId(args.lineup);
@@ -52,6 +59,15 @@ export function resolveDerivedBackVocalsForLineupMap(args: {
     leadVocalIds: args.leadVocalIds,
     backVocalIds: args.backVocalIds,
     presetCatalog: args.presetCatalog,
+    previous: args.previous
+      ? {
+          lineupMusicianIds: getUniqueSelectedMusicians(
+            args.previous.lineup,
+            ROLE_ORDER,
+          ),
+          leadVocalIds: args.previous.leadVocalIds,
+        }
+      : undefined,
   });
 }
 
