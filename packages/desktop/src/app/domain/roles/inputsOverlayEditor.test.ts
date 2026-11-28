@@ -193,9 +193,9 @@ describe("applyVocalOverlaySelection", () => {
     expect(next.overlays.leadVocals).toEqual(["voc-3"]);
   });
 
-  it("leaves the lineup slot in place when a vocalist is removed from the overlay", () => {
-    // Řádek zmizí přes overlays, ne přes patch — `buildPdfMonitorRows` po
-    // Tasku 14 uklidí i monitor mix, protože slot má lineup roli `vocs`.
+  it("removes a demoted lead vocalist from the vocs slots", () => {
+    // Spec R1/R8: slot `vocs` bez overlay je člen sestavy, kterého `01`
+    // nezobrazí a PDF nevytiskne.
     const next = applyVocalOverlaySelection({
       lineup: LINEUP,
       overlays: { leadVocals: ["voc-1", "voc-2"], backVocals: [] },
@@ -205,11 +205,54 @@ describe("applyVocalOverlaySelection", () => {
       backIds: [],
     });
 
-    expect(next.lineup.vocs).toEqual([
-      { musicianId: "voc-1" },
-      { musicianId: "voc-2" },
-    ]);
+    expect(next.lineup.vocs).toEqual([{ musicianId: "voc-1" }]);
+    expect(next.lineup.bass).toBe(LINEUP.bass);
     expect(next.overlays.leadVocals).toEqual(["voc-1"]);
+    expect(next.overlays.backVocals).toEqual([]);
+  });
+
+  it("keeps a demoted lead who plays an instrument and does not add him to back vocals", () => {
+    const next = applyVocalOverlaySelection({
+      lineup: LINEUP,
+      overlays: { leadVocals: ["bass-1"], backVocals: [] },
+      musiciansById,
+      candidateIds: new Set(["bass-1", "voc-1", "voc-2"]),
+      leadIds: ["voc-1"],
+      backIds: [],
+    });
+
+    expect(next.lineup).toEqual(LINEUP);
+    expect(next.overlays).toEqual({ leadVocals: ["voc-1"], backVocals: [] });
+  });
+
+  it("removes a vocalist dropped from back vocals from the vocs slots", () => {
+    // Spec R9: zrcadlo R1 pro modál BACK VOCS.
+    const next = applyVocalOverlaySelection({
+      lineup: LINEUP,
+      overlays: { leadVocals: ["voc-1"], backVocals: ["voc-2"] },
+      musiciansById,
+      candidateIds: new Set(["voc-1", "voc-2"]),
+      leadIds: ["voc-1"],
+      backIds: [],
+    });
+
+    expect(next.lineup.vocs).toEqual([{ musicianId: "voc-1" }]);
+    expect(next.lineup.bass).toBe(LINEUP.bass);
+    expect(next.overlays).toEqual({ leadVocals: ["voc-1"], backVocals: [] });
+  });
+
+  it("keeps a playing member in the lineup when he is removed from back vocals", () => {
+    const next = applyVocalOverlaySelection({
+      lineup: LINEUP,
+      overlays: { leadVocals: ["voc-1"], backVocals: ["bass-1"] },
+      musiciansById,
+      candidateIds: new Set(["bass-1", "voc-1", "voc-2"]),
+      leadIds: ["voc-1"],
+      backIds: [],
+    });
+
+    expect(next.lineup).toEqual(LINEUP);
+    expect(next.overlays).toEqual({ leadVocals: ["voc-1"], backVocals: [] });
   });
 
   it("applies the lead/back invariant and drops ids that are not candidates", () => {

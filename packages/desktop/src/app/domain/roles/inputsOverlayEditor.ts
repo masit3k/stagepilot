@@ -16,6 +16,7 @@ import type {
   NewProjectPayload,
 } from "../../shell/types";
 import { ensureMusiciansInLineup } from "./ensureMusiciansInLineup";
+import { removeDroppedVocalistsFromLineup } from "./removeDroppedVocalistsFromLineup";
 import {
   type VocalOverlayEditorModel,
   resolveVocalOverlayEditorModel,
@@ -174,11 +175,12 @@ export function resolveInputsOverlayEditorModel(args: {
  * Doména tuhle bránu neduplikuje — jediná ochrana je tady a v UI nad tím.
  * Existenci vokálních řádků řídí výhradně `overlays` (O1).
  *
- * Lineup se mění jen jedním směrem: vybraný muzikant, který v něm ještě není,
- * se do něj doplní. Bez toho by overlay ukazoval na někoho, koho
+ * Lineup se mění dvěma směry. Vybraný muzikant, který v něm ještě není, se do
+ * něj doplní: bez toho by overlay ukazoval na někoho, koho
  * `resolveCanonicalOverlayAssignments` odfiltruje, a řádek by se nevytiskl.
- * Odebraný vokalista ze sestavy nemizí — jeho odchod z overlay je změna
- * ozvučení, ne obsazení, a monitor mix po něm uklidí `buildPdfMonitorRows`.
+ * Kdo z lead nebo back vypadl a v novém výběru není, opouští slot `vocs`
+ * (spec R1, R9, R8): jinak by `02` nechala slot `vocs`, který `01` nezobrazí a
+ * PDF nevytiskne. Na nástrojovém slotu zůstává a do back se tady nepřidává.
  */
 export function applyVocalOverlaySelection(args: {
   lineup: LineupMap;
@@ -195,10 +197,16 @@ export function applyVocalOverlaySelection(args: {
   });
 
   return {
-    lineup: ensureMusiciansInLineup(args.lineup, args.musiciansById, [
-      ...normalized.leadIds,
-      ...normalized.backIds,
-    ]),
+    lineup: removeDroppedVocalistsFromLineup({
+      lineup: ensureMusiciansInLineup(args.lineup, args.musiciansById, [
+        ...normalized.leadIds,
+        ...normalized.backIds,
+      ]),
+      previousLeadIds: normalizeIds(args.overlays?.leadVocals),
+      previousBackIds: normalizeIds(args.overlays?.backVocals),
+      nextLeadIds: normalized.leadIds,
+      nextBackIds: normalized.backIds,
+    }),
     overlays: {
       ...args.overlays,
       leadVocals: normalized.leadIds,

@@ -67,6 +67,7 @@ import {
   applyVocalOverlaySelection,
   resolveInputsOverlayEditorModel,
 } from "../domain/roles/inputsOverlayEditor";
+import { reassignLeaderAndTalkbackAfterVocalRemoval } from "../domain/roles/reassignLeaderAndTalkbackAfterVocalRemoval";
 import { buildMusicianDefaultPayload } from "../domain/setup/buildMusicianDefaultPayload";
 import { musicianDefaultsKey } from "../domain/setup/musicianDefaultsKey";
 import { useSetupOverrides } from "../domain/setup/useSetupOverrides";
@@ -110,6 +111,12 @@ export type InputsEditorSnapshot = {
    * edituje jako šestá vrstva snapshotu, ne jako patch na slotu.
    */
   overlays: ProjectOverlays | undefined;
+  /**
+   * Kapelník projektu. `02` ho needituje přímo, mění ho jen přepočet po
+   * uložení výběru vokálů (spec R7). Je ve snapshotu, aby ho nesl dirty stav,
+   * `discard` i payload.
+   */
+  bandLeaderId: string | undefined;
 };
 
 /** Obranný výchozí stav, kdyby se ref ještě nestihl naplnit. */
@@ -118,6 +125,7 @@ const EMPTY_INPUTS_SNAPSHOT: InputsEditorSnapshot = {
   notes: undefined,
   lineup: {},
   overlays: undefined,
+  bandLeaderId: undefined,
 };
 
 /**
@@ -154,6 +162,7 @@ function snapshotFromProject(project: NewProjectPayload): InputsEditorSnapshot {
     notes: project.notes,
     lineup: project.lineup ?? {},
     overlays: project.overlays,
+    bandLeaderId: project.bandLeaderId,
   };
 }
 
@@ -178,6 +187,7 @@ export function buildInputsSavePayload(
     notes: snapshot.notes,
     lineup: snapshot.lineup,
     overlays: snapshot.overlays,
+    bandLeaderId: snapshot.bandLeaderId,
   };
 }
 
@@ -1284,6 +1294,9 @@ export function ProjectInputsPage({
    * ani odebrání vokalisty není patch kanálu. `inputs.add` na vokálním nebo
    * talkback slotu by doména nezahodila (`buildDocument.ts` vylučuje z
    * `eventOverride` jen `bass` a `drums`) a vytiskla by trvalý osiřelý řádek.
+   *
+   * Odebrání vokalistky ze sestavy (R1, R9) může vyřadit kapelníka nebo
+   * vlastníka talkbacku; oba se přepočítají touž funkcí jako na `01` (spec R7).
    */
   const applyVocalOverlays = useCallback(
     (next: { leadIds: string[]; backIds: string[] }) => {
@@ -1297,13 +1310,28 @@ export function ProjectInputsPage({
           leadIds: next.leadIds,
           backIds: next.backIds,
         });
+        const people = reassignLeaderAndTalkbackAfterVocalRemoval({
+          previousLineup: current.snapshot.lineup,
+          nextLineup: applied.lineup,
+          bandLeaderId: current.snapshot.bandLeaderId ?? "",
+          talkback: applied.overlays.talkback,
+          setupData,
+        });
         return {
           ...current,
-          snapshot: { ...current.snapshot, ...applied },
+          snapshot: {
+            ...current.snapshot,
+            lineup: applied.lineup,
+            overlays:
+              people.talkback === applied.overlays.talkback
+                ? applied.overlays
+                : { ...applied.overlays, talkback: people.talkback },
+            bandLeaderId: people.bandLeaderId || undefined,
+          },
         };
       });
     },
-    [overlayModel.musiciansById, overlayModel.vocals.candidateIds],
+    [overlayModel.musiciansById, overlayModel.vocals.candidateIds, setupData],
   );
 
   /** Zápis vlastníka talkbacku z obrazovky `02` (F5d R7) — `null` = nikdo. */
@@ -1362,6 +1390,7 @@ export function ProjectInputsPage({
           notes: reset.notes,
           lineup: reset.lineup ?? {},
           overlays: reset.overlays,
+          bandLeaderId: reset.bandLeaderId,
         },
       };
     });

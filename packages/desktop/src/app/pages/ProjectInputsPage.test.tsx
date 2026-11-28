@@ -36,6 +36,7 @@ describe("isInputsDirty", () => {
     notes: undefined,
     lineup: {},
     overlays: undefined,
+    bandLeaderId: undefined,
   };
 
   it("is clean when nothing changed", () => {
@@ -130,6 +131,7 @@ describe("buildInputsSavePayload", () => {
         notes: { disabled: ["n1"] },
         lineup: { vocs: [{ musicianId: "new" }] },
         overlays: { leadVocals: ["new"], backVocals: ["other"] },
+        bandLeaderId: undefined,
       },
       project,
     );
@@ -150,6 +152,7 @@ describe("buildInputsSavePayload", () => {
         notes: undefined,
         lineup: {},
         overlays: undefined,
+        bandLeaderId: undefined,
       },
       project,
     );
@@ -159,6 +162,28 @@ describe("buildInputsSavePayload", () => {
     // Snapshot bez overlays je stav projektu, který je nikdy neměl — ne
     // pokyn nechat na projektu tu starou hodnotu.
     expect(payload.overlays).toBeUndefined();
+  });
+
+  it("takes the band leader from the snapshot, including a cleared one", () => {
+    // Spec R7: `02` zapisuje kapelníka přepočteného po odebrání vokalistky.
+    const withLeader = { ...project, bandLeaderId: "old" };
+    const snapshot = {
+      inputOrder: undefined,
+      notes: undefined,
+      lineup: {},
+      overlays: undefined,
+    };
+
+    expect(
+      buildInputsSavePayload({ ...snapshot, bandLeaderId: "new" }, withLeader)
+        .bandLeaderId,
+    ).toBe("new");
+    expect(
+      buildInputsSavePayload(
+        { ...snapshot, bandLeaderId: undefined },
+        withLeader,
+      ).bandLeaderId,
+    ).toBeUndefined();
   });
 });
 

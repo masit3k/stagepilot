@@ -644,8 +644,8 @@ describe("contract: removing a vocalist from the overlay (F5d R7, O3)", () => {
     },
   };
   /**
-   * Sestava se odebráním z overlay nemění — přesně to zapíše obrazovka `02`.
-   * Slot `voc-2` zůstává, jen mizí z `overlays.leadVocals`.
+   * Sestava před odebráním. `withOne` nese sestavu, kterou zapíše obrazovka
+   * `02`: `voc-2` z `overlays.leadVocals` mizí i ze slotu `vocs` (spec R1, R8).
    */
   const lineup = {
     bass: { musicianId: "bass-1" },
@@ -752,7 +752,7 @@ describe("contract: removing a vocalist from the overlay (F5d R7, O3)", () => {
     // osiřelý řádek s `ownerMusicianId: undefined` a ukradl kanál 1.
     expect(applied.lineup).toEqual({
       bass: { musicianId: "bass-1" },
-      vocs: [{ musicianId: "voc-1" }, { musicianId: "voc-2" }],
+      vocs: [{ musicianId: "voc-1" }],
     });
     expect(JSON.stringify(applied.lineup)).not.toContain("presetOverride");
     expect(applied.overlays).toEqual({
