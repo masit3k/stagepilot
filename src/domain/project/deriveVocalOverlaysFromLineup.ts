@@ -5,26 +5,36 @@ export type DerivedVocalOverlays = {
   readonly didChange: boolean;
 };
 
+/** Sestava a lead vokalisté těsně před změnou, kterou derivace zpracovává. */
+export type PreviousVocalLineup = {
+  readonly lineupMusicianIds: readonly string[];
+  readonly leadVocalIds: readonly string[];
+};
+
 /**
- * Co? Odvodí vokální overlays ze sestavy: `backVocals` = všichni členové
- * lineupu s vokální capability MINUS lead vokalisté, `leadVocals` = uložený
- * výběr protnutý se sestavou.
+ * Co? Odvodí vokální overlays po změně sestavy. Uložený back výběr je zdroj
+ * pravdy: derivace ho jen protne se sestavou, odečte lead vokalisty a připojí
+ * nováčky. `leadVocals` = uložený výběr protnutý se sestavou.
  *
- * Proč odvozená množina, ne dědění pozice? Capability je zdroj pravdy o tom,
- * kdo zpívá. Předchůdce na slotu o tom nic neříká — basák, který umí zpívat,
- * má být v back vokálech, i když basák před ním nezpíval. Dřívější pravidlo
- * „dědí se jen role, kterou předchůdce držel" (`reconcileOverlaysAfterLineupChange`)
- * nechávalo zpívající členy sestavy mimo overlays podle toho, kdo na slotu
- * stál dřív.
+ * Kdo je nováček? Člen sestavy, který není v ponechaném výběru ani lead, umí
+ * zpívat (`canSing`) a zároveň buď nebyl v `previous.lineupMusicianIds`, nebo
+ * byl v `previous.leadVocalIds` (vyřazený lead, který v sestavě zůstal).
+ * Bez `previous` je nováčkem každý způsobilý člen (předvyplnění kapely,
+ * projekt bez klíče `backVocals`). Kdo v sestavě byl a nebyl lead, nováčkem
+ * není: pokud ho uživatel z back odebral, derivace ho nevrací.
  *
- * Pořadí: pořadí `lineupMusicianIds`, ne pořadí předchozího výběru. Musí být
- * deterministické, jinak by se projekt měnil při každém otevření. Pořadí na
- * PDF tohle neurčuje — o to se stará poziční had (`vocalOrderRank`
- * v `buildDocument`), tady jde jen o stabilní tvar uloženého pole.
+ * Proč se `canSing` na ponechaný výběr nevolá? Ručně vybraný člen, který
+ * nezpívá, má v back zůstat — capability rozhoduje, kdo je zpěvák, předchůdce
+ * na slotu ne.
  *
- * Idempotence: druhé zavolání nad už odvozeným stavem vrátí `didChange: false`.
- * Na tom stojí přepočet při otevření projektu — bez toho by otevření označilo
- * projekt jako neuložený.
+ * Pořadí: ponechaný výběr si drží uložené pořadí (uživatel ho nastavuje
+ * v modálu a musí přežít uložení i otevření projektu), nováčci se připojí za
+ * něj v pořadí `lineupMusicianIds`. Pořadí na PDF tohle neurčuje — o to se
+ * stará poziční had (`vocalOrderRank` v `buildDocument`).
+ *
+ * Idempotence: se `previous` rovným současnému stavu je výsledek jen průnik
+ * a druhé volání vrátí `didChange: false`. Na tom stojí otevření projektu bez
+ * dirty stavu.
  *
  * Čistá funkce: žádné I/O, capability přichází jako injektovaný predikát, aby
  * doména nemusela znát katalog presetů ani `packages/desktop`.
@@ -36,6 +46,8 @@ export function deriveVocalOverlaysFromLineup(args: {
   lineupMusicianIds: readonly string[];
   leadVocalIds: readonly string[];
   backVocalIds?: readonly string[];
+  /** Chybí = žádný stav před změnou (předvyplnění, projekt bez klíče `backVocals`). */
+  previous?: PreviousVocalLineup;
   canSing: (musicianId: string) => boolean;
 }): DerivedVocalOverlays {
   const lineupIds = dedupeNonBlank(args.lineupMusicianIds);
@@ -46,16 +58,40 @@ export function deriveVocalOverlaysFromLineup(args: {
   );
   const leadIdSet = new Set(leadVocalIds);
 
-  const backVocalIds = lineupIds.filter(
-    (musicianId) => !leadIdSet.has(musicianId) && args.canSing(musicianId),
+  const storedBackVocalIds = dedupeNonBlank(args.backVocalIds ?? []);
+  const keptBackVocalIds = storedBackVocalIds.filter(
+    (musicianId) => lineupIdSet.has(musicianId) && !leadIdSet.has(musicianId),
   );
+  const keptBackVocalIdSet = new Set(keptBackVocalIds);
+
+  const previousLineupIdSet = new Set(
+    dedupeNonBlank(args.previous?.lineupMusicianIds ?? []),
+  );
+  const previousLeadIdSet = new Set(
+    dedupeNonBlank(args.previous?.leadVocalIds ?? []),
+  );
+  const isNewcomer = (musicianId: string): boolean =>
+    !args.previous ||
+    !previousLineupIdSet.has(musicianId) ||
+    previousLeadIdSet.has(musicianId);
+
+  const backVocalIds = [
+    ...keptBackVocalIds,
+    ...lineupIds.filter(
+      (musicianId) =>
+        !keptBackVocalIdSet.has(musicianId) &&
+        !leadIdSet.has(musicianId) &&
+        isNewcomer(musicianId) &&
+        args.canSing(musicianId),
+    ),
+  ];
 
   return {
     leadVocalIds,
     backVocalIds,
     didChange:
       !isSameOrder(leadVocalIds, dedupeNonBlank(args.leadVocalIds)) ||
-      !isSameOrder(backVocalIds, dedupeNonBlank(args.backVocalIds ?? [])),
+      !isSameOrder(backVocalIds, storedBackVocalIds),
   };
 }
 

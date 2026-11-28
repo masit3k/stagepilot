@@ -101,6 +101,14 @@ describe("resolveDerivedBackVocalsForLineupMap", () => {
     );
   });
 
+  it("keeps the stored back vocal order when the project is reopened", () => {
+    const stored = ["plasil_pavel", "zidek_jakub", "krecmer_matej"];
+    const result = derive({ backVocalIds: stored });
+
+    expect(result.backVocalIds).toEqual(stored);
+    expect(result.didChange).toBe(false);
+  });
+
   it("returns nothing for an empty lineup", () => {
     expect(derive({ lineup: {}, leadVocalIds: [] }).backVocalIds).toEqual([]);
   });
