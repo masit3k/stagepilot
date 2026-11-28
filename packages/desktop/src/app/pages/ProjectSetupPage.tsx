@@ -41,6 +41,11 @@ import { sanitizeBackVocsSelection } from "../components/roles/utils/backVocs";
 import { migrateProjectTalkbackOwner } from "../domain/project/migrateProjectTalkbackOwner";
 import { applyDerivedVocalOverlays } from "../domain/roles/applyDerivedVocalOverlays";
 import { ensureMusiciansInLineup } from "../domain/roles/ensureMusiciansInLineup";
+import {
+  type TalkbackOverlay,
+  reassignLeaderAndTalkbackAfterVocalRemoval,
+} from "../domain/roles/reassignLeaderAndTalkbackAfterVocalRemoval";
+import { removeDroppedVocalistsFromLineup } from "../domain/roles/removeDroppedVocalistsFromLineup";
 import { resolveDerivedBackVocalsForLineupMap } from "../domain/roles/resolveDerivedBackVocalsForLineupMap";
 import { resolveVocalOverlayEditorModel } from "../domain/roles/resolveVocalOverlayEditorModel";
 import { enforceVocalSelectionInvariant } from "../domain/roles/vocalSelectionInvariant";
@@ -331,7 +336,6 @@ export function ProjectSetupPage({
       const persistedLeadVocalIds = parsedHasLeadOverlay
         ? normalizeOverlayIds(rawOverlays?.leadVocals)
         : [];
-      setBackVocalIds(persistedBackVocalIds);
       setLeadVocalIds(persistedLeadVocalIds);
       setHasBackVocalOverride(parsedHasBackVocalOverride);
       setHasLeadVocalOverride(parsedHasLeadVocalOverride);
@@ -404,7 +408,36 @@ export function ProjectSetupPage({
           ROLE_ORDER,
         ).length,
       });
+      const initialTemplateMusicians = getUniqueSelectedMusicians(
+        initialState.lineup,
+        ROLE_ORDER,
+      );
+      const effectiveInitialLeadVocalIds = parsedHasLeadVocalOverride
+        ? persistedLeadVocalIds.filter((idValue) =>
+            initialTemplateMusicians.includes(idValue),
+          )
+        : [];
+      /**
+       * Stav i dirty baseline vznikají touž funkcí. S klíčem
+       * `overlays.backVocals` je to průnik uloženého výběru se sestavou bez
+       * lead, bez klíče jednorázově plná derivace (R5). Proto otevření projekt
+       * neoznačí jako neuložený.
+       */
+      const effectiveBackVocalIds = resolveDerivedBackVocalsForLineupMap({
+        lineup: initialState.lineup,
+        musicianPresetsById: data.musicianPresetsById,
+        presetCatalog: data.presetCatalog,
+        leadVocalIds: effectiveInitialLeadVocalIds,
+        backVocalIds: parsedHasBackVocalOverride ? persistedBackVocalIds : [],
+        previous: parsedHasBackVocalOverride
+          ? {
+              lineup: initialState.lineup,
+              leadVocalIds: effectiveInitialLeadVocalIds,
+            }
+          : undefined,
+      }).backVocalIds;
       setLineup(initialLineup);
+      setBackVocalIds(effectiveBackVocalIds);
       setBandLeaderId(initialState.bandLeaderId);
       if (!hasStoredLineup) {
         const updatedProject: NewProjectPayload = {
@@ -450,31 +483,6 @@ export function ProjectSetupPage({
         projectId: id,
         serializedKeys: Object.keys(initialSerializedLineup),
       });
-      const initialTemplateMusicians = getUniqueSelectedMusicians(
-        initialState.lineup,
-        ROLE_ORDER,
-      );
-      const effectiveInitialLeadVocalIds = parsedHasLeadVocalOverride
-        ? persistedLeadVocalIds.filter((idValue) =>
-            initialTemplateMusicians.includes(idValue),
-          )
-        : [];
-      /**
-       * Baseline pro dirty-tracking musí vzniknout z derivovaného stavu, ne
-       * z uloženého: back vokály jsou odvozená množina a render je přepočte
-       * hned při první hydrataci. Kdyby tu stálo `persistedBackVocalIds`,
-       * otevření projektu uloženého podle starého pravidla by se od baseline
-       * lišilo a `isDirty` by hlásilo neuloženou změnu, kterou uživatel
-       * neudělal. Derivace je idempotentní, takže u srovnaného projektu tohle
-       * vrátí přesně to, co je uložené.
-       */
-      const effectiveBackVocalIds = resolveDerivedBackVocalsForLineupMap({
-        lineup: initialState.lineup,
-        musicianPresetsById: data.musicianPresetsById,
-        presetCatalog: data.presetCatalog,
-        leadVocalIds: effectiveInitialLeadVocalIds,
-        backVocalIds: parsedHasBackVocalOverride ? persistedBackVocalIds : [],
-      }).backVocalIds;
       initialSnapshotRef.current = createLineupDirtyBaseline({
         lineup: initialSerializedLineup,
         bandLeaderId: initialState.bandLeaderId,
@@ -605,16 +613,14 @@ export function ProjectSetupPage({
     return extractOverlayMusicianIds(backVocalIds);
   }, [backVocalIds]);
   /**
-   * Back vokály jsou odvozená množina, ne uložený výběr: každý člen sestavy
-   * s vokální capability mimo lead vokalisty. Derivace sedí tady, jako čistý
-   * `useMemo` nad stavem, a ne v efektu se `setBackVocalIds`, protože musí
-   * platit ve dvou momentech naráz — po změně lineupu i po otevření uloženého
-   * projektu, který se zapsal ještě podle starého pravidla. Efekt by pro
-   * druhý případ znamenal `setState` při hydrataci: extra render a hlavně
-   * projekt označený jako neuložený jen proto, že ho uživatel otevřel.
-   * Odvozená hodnota naproti tomu vteče do `currentDirtyState` už při první
-   * hydrataci baseline (efekt `snapshotHydratedRef` níž), takže se srovnaný
-   * stav stane baseline a `isDirty` zůstane `false`.
+   * Back vokály v renderu jsou uložený výběr protnutý se sestavou bez lead
+   * (spec, varianta B). Render ani otevření projektu je nepřepočítávají:
+   * `previous` rovné současnému stavu znamená, že nikdo není nováček. Nové
+   * zpěváky připojuje jen `commitLineupWithVocals` ve chvíli, kdy se mění
+   * sestava (R4).
+   *
+   * Proč průnik zůstává: sestava a lead se mění nezávisle na `backVocalIds`
+   * (odchod ze sestavy, povýšení na lead).
    *
    * Derivace je schválně tady na stránce a ne ve sdíleném
    * `resolveVocalOverlayEditorModel` — ten model konzumuje i obrazovka `02`
@@ -628,10 +634,15 @@ export function ProjectSetupPage({
         leadVocalIds: rawSelectedLeadVocalIds,
         backVocalIds: storedBackVocalIds,
         presetCatalog,
+        previous: {
+          lineupMusicianIds: selectedMusicianIds,
+          leadVocalIds: rawSelectedLeadVocalIds,
+        },
       }),
     [
       presetCatalog,
       rawSelectedLeadVocalIds,
+      selectedMusicianIds,
       selectedTemplateMusicians,
       storedBackVocalIds,
     ],
@@ -848,6 +859,79 @@ export function ProjectSetupPage({
     return () => registerNavigationGuard(null);
   }, [registerNavigationGuard, isDirty, isCommitting, saveLineupAndExit]);
 
+  // Jediná cesta, kterou `01` mění sestavu i overlays; reset ji záměrně
+  // nepoužívá (Ruling 6).
+  function commitLineupWithVocals(
+    nextLineup: LineupMap,
+    nextLeadIds: readonly string[],
+    nextBackIds: readonly string[],
+    people: { bandLeaderId: string; talkbackOwnerId: string },
+  ): void {
+    if (!setupData) return;
+    const derived = resolveDerivedBackVocalsForLineupMap({
+      lineup: nextLineup,
+      musicianPresetsById: setupData.musicianPresetsById,
+      presetCatalog,
+      leadVocalIds: nextLeadIds,
+      backVocalIds: nextBackIds,
+      previous: { lineup, leadVocalIds: selectedLeadVocalIds },
+    });
+    applyState(
+      nextLineup,
+      setupData,
+      people.bandLeaderId,
+      people.talkbackOwnerId,
+    );
+    if (hasTalkbackOverride) setTalkbackOwnerId(people.talkbackOwnerId);
+    setLeadVocalIds(derived.leadVocalIds);
+    setBackVocalIds(derived.backVocalIds);
+  }
+
+  /**
+   * Co: jediné místo, kde `01` ukládá výběr vokálů.
+   * Proč: pořadí doplnit → odebrat (R1, R9) → kapelník a talkback (R7) →
+   * derivace (Ruling 12) je stejné jako na `02`.
+   */
+  function commitVocalSelection(selection: {
+    leadIds: string[];
+    backIds: string[];
+  }): void {
+    const nextLineup = removeDroppedVocalistsFromLineup({
+      lineup: ensureMusiciansInLineup(lineup, allBandMusiciansById, [
+        ...selection.leadIds,
+        ...selection.backIds,
+      ]),
+      previousLeadIds: selectedLeadVocalIds,
+      previousBackIds: selectedBackVocalIds,
+      nextLeadIds: selection.leadIds,
+      nextBackIds: selection.backIds,
+    });
+    // Talkback drží `01` jako vlastníka + příznak; tvar overlay zrcadlí
+    // `buildCanonicalProjectFromSetupState` (`canonicalProject.ts`).
+    let talkback: TalkbackOverlay | undefined;
+    if (hasTalkbackOverride) {
+      const ownerId = talkbackOwnerId.trim();
+      talkback = ownerId
+        ? { mode: "assigned", ownerId }
+        : { mode: "none", ownerId: null };
+    }
+    const people = reassignLeaderAndTalkbackAfterVocalRemoval({
+      previousLineup: lineup,
+      nextLineup,
+      bandLeaderId,
+      talkback,
+      setupData,
+    });
+    const nextTalkbackOwnerId =
+      people.talkback?.mode === "assigned" ? people.talkback.ownerId : "";
+    commitLineupWithVocals(nextLineup, selection.leadIds, selection.backIds, {
+      bandLeaderId: people.bandLeaderId,
+      talkbackOwnerId: hasTalkbackOverride
+        ? nextTalkbackOwnerId
+        : talkbackOwnerId,
+    });
+  }
+
   function setRoleSlots(role: string, slots: LineupSlotValue[]) {
     if (!setupData) return;
     const roleSlotLimit = getRoleSlotLimit(role);
@@ -857,7 +941,12 @@ export function ProjectSetupPage({
         ? compact[0]
         : compact;
     const nextLineup = { ...lineup, [role]: value as LineupMap[string] };
-    applyState(nextLineup, setupData, bandLeaderId, talkbackOwnerId);
+    commitLineupWithVocals(
+      nextLineup,
+      selectedLeadVocalIds,
+      selectedBackVocalIds,
+      { bandLeaderId, talkbackOwnerId },
+    );
   }
 
   function updateSlot(role: string, slotIndex: number, musicianId: string) {
@@ -1391,19 +1480,7 @@ export function ProjectSetupPage({
                 leadIds: nextSelectedIds,
                 backIds: selectedBackVocalIds,
               });
-              if (setupData) {
-                applyState(
-                  ensureMusiciansInLineup(lineup, allBandMusiciansById, [
-                    ...normalizedSelection.leadIds,
-                    ...normalizedSelection.backIds,
-                  ]),
-                  setupData,
-                  bandLeaderId,
-                  talkbackOwnerId,
-                );
-              }
-              setLeadVocalIds(normalizedSelection.leadIds);
-              setBackVocalIds(normalizedSelection.backIds);
+              commitVocalSelection(normalizedSelection);
               setHasLeadVocalOverride(true);
               setHasBackVocalOverride(true);
               setIsLeadVocsModalOpen(false);
@@ -1430,19 +1507,7 @@ export function ProjectSetupPage({
                 leadIds: selectedLeadVocalIds,
                 backIds: nextSelectedIds,
               });
-              if (setupData) {
-                applyState(
-                  ensureMusiciansInLineup(lineup, allBandMusiciansById, [
-                    ...normalizedSelection.leadIds,
-                    ...normalizedSelection.backIds,
-                  ]),
-                  setupData,
-                  bandLeaderId,
-                  talkbackOwnerId,
-                );
-              }
-              setLeadVocalIds(normalizedSelection.leadIds);
-              setBackVocalIds(normalizedSelection.backIds);
+              commitVocalSelection(normalizedSelection);
               setHasLeadVocalOverride(true);
               setHasBackVocalOverride(true);
               setIsBackVocsModalOpen(false);

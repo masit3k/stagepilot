@@ -11,10 +11,10 @@ import type { Musician, PresetEntity } from "../model/types.js";
  * overlays ze sestavy (`deriveVocalOverlaysFromLineup`). Druhá kopie by dala
  * dva zdroje pravdy o tom, kdo zpívá.
  *
- * Pozor: pro `backVocals` je capability zdroj pravdy o obsazení, ne jen
- * nápověda — odvozená množina je „všichni zpívající členové sestavy mimo lead
- * vokalisty". Ruční výběr v modálu `Change back vocals` proto na obrazovce
- * `01 LINEUP` derivaci nepřežije. Pro `leadVocals` a pro rozdělení
+ * Pozor: pro `backVocals` capability rozhoduje, kdo se do back připojí sám,
+ * když přibude do sestavy nebo přestane být lead (R4, R2). Zdrojem pravdy o
+ * obsazení je uložený výběr; ruční odebrání v `Change back vocals` na `01`
+ * přežije (R3). Pro `leadVocals` a pro rozdělení
  * `suggested` vs `other_lineup_members` capability pořád jen navrhuje: člen
  * bez ní je jako lead vybratelný ručně.
  */
