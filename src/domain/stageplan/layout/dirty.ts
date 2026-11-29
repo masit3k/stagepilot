@@ -3,7 +3,8 @@ import { roundDeg, roundM } from "./round.js";
 
 /**
  * Porovnává zaokrouhlené hodnoty a nezávisle na pořadí bloků, takže dirty
- * stav nezapne float šum z tažení ani přeskládané pole.
+ * stav nezapne float šum z tažení ani přeskládané pole. Zóna (`widthM`,
+ * `depthM`) se nesleduje, protože ji po zrušení úchytů nic nemění.
  */
 function serialize(layout: StageplanLayout | undefined): string {
   if (!layout) return "";
@@ -17,8 +18,6 @@ function serialize(layout: StageplanLayout | undefined): string {
         block.slot,
         roundM(block.centerXM),
         roundM(block.centerYM),
-        roundM(block.widthM),
-        roundM(block.depthM),
         roundDeg(block.rotationDeg),
       ].join(","),
     )

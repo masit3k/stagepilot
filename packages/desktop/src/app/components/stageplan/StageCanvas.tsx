@@ -40,7 +40,7 @@ export function StageCanvas({
 }: StageCanvasProps) {
   const { ref, viewport } = useStageViewport();
   const scale = createStageScale(area, viewport);
-  const { startMove, startRotate, startResize } = useBlockDrag({
+  const { startMove, startRotate } = useBlockDrag({
     scale,
     area,
     snap,
@@ -88,7 +88,6 @@ export function StageCanvas({
             onSelect={onSelect}
             onStartMove={startMove}
             onStartRotate={startRotate}
-            onStartResize={startResize}
           />
         ))}
         {/* Anglicky, protože je to značka rozhraní. V PDF stojí česky

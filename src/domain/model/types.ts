@@ -49,9 +49,10 @@ export type StageplanBlock = {
   readonly centerXM: number;
   /** 0 = upstage hrana, roste směrem k publiku. */
   readonly centerYM: number;
+  /** Zóna z F5a. Zachovaná jen kvůli tvaru uloženého souboru — žádný výpočet ji nečte. */
   readonly widthM: number;
   readonly depthM: number;
-  /** 0–359, celé stupně, kolem středu zóny. */
+  /** 0–359, celé stupně, kolem středu boxu. */
   readonly rotationDeg: number;
 };
 

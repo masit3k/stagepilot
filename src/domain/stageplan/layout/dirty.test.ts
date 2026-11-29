@@ -84,6 +84,19 @@ describe("isStageplanLayoutDirty", () => {
     ).toBe(true);
   });
 
+  it("ignores the stored zone, which nothing edits any more", () => {
+    const rezoned: StageplanLayout = {
+      stage: LAYOUT.stage,
+      blocks: LAYOUT.blocks.map((block) => ({
+        ...block,
+        widthM: 5,
+        depthM: 3,
+      })),
+    };
+
+    expect(isStageplanLayoutDirty(LAYOUT, rezoned)).toBe(false);
+  });
+
   it("treats a missing initial layout as dirty once blocks exist", () => {
     expect(isStageplanLayoutDirty(undefined, LAYOUT)).toBe(true);
   });

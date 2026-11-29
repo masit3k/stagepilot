@@ -146,82 +146,12 @@
   transition: background-color 120ms ease-out, border-color 120ms ease-out;
 }
 
-/* Zóna z F5a uvnitř tištěné karty. Je to cíl úchytů, ne dekorace (R3). */
-.stage-block__zone {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: var(--zone-w);
-  height: var(--zone-h);
-  transform: translate(-50%, -50%);
-  border: 1px dashed var(--color-stage-text-dim);
-  pointer-events: none;
-}
-
 .stage-block--selected {
   background: var(--color-stage-block-selected);
   border: 2px solid var(--color-primary);
   box-shadow: var(--elevation-block-selected);
-  /* Tištěný box je větší než zóna, karty se mohou překrývat — vybraná ať je vždy nahoře a klikatelná. */
+  /* Karty se mohou překrývat — vybraná ať je vždy nahoře a klikatelná. */
   z-index: 1;
-}
-
-/* Rám zóny nechytá, aby nekradl tažení karty — úchyty si to vrátí samy (R8). */
-.stage-block__handle {
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  padding: 0;
-  border: 1px solid var(--color-stage-canvas);
-  border-radius: 2px;
-  background: var(--color-primary);
-  cursor: nwse-resize;
-  pointer-events: auto;
-}
-
-.stage-block__handle--n,
-.stage-block__handle--s {
-  left: 50%;
-  margin-left: -5px;
-  cursor: ns-resize;
-}
-
-.stage-block__handle--e,
-.stage-block__handle--w {
-  top: 50%;
-  margin-top: -5px;
-  cursor: ew-resize;
-}
-
-.stage-block__handle--n {
-  top: -5px;
-}
-.stage-block__handle--s {
-  bottom: -5px;
-}
-.stage-block__handle--e {
-  right: -5px;
-}
-.stage-block__handle--w {
-  left: -5px;
-}
-.stage-block__handle--ne {
-  top: -5px;
-  right: -5px;
-  cursor: nesw-resize;
-}
-.stage-block__handle--nw {
-  top: -5px;
-  left: -5px;
-}
-.stage-block__handle--se {
-  bottom: -5px;
-  right: -5px;
-}
-.stage-block__handle--sw {
-  bottom: -5px;
-  left: -5px;
-  cursor: nesw-resize;
 }
 
 .stage-block__label {

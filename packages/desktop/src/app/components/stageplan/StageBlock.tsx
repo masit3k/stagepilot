@@ -1,21 +1,9 @@
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { STAGEPLAN_BAND_LEADER_LINE } from "../../../../../../src/domain/formatters/stageplan";
 import type { StageplanBlock } from "../../../../../../src/domain/model/types";
-import type { ZoneHandle } from "../../../../../../src/domain/stageplan/layout/blockOps";
 import type { StageScale } from "../../../../../../src/domain/stageplan/layout/scale";
 import { LABEL_BY_SLOT } from "./blockContent";
 import type { BlockPrint } from "./blockPrint";
-
-const ZONE_HANDLES: readonly ZoneHandle[] = [
-  "n",
-  "s",
-  "e",
-  "w",
-  "ne",
-  "nw",
-  "se",
-  "sw",
-];
 
 type StageBlockProps = {
   block: StageplanBlock;
@@ -27,11 +15,6 @@ type StageBlockProps = {
   onSelect: (slot: StageplanBlock["slot"]) => void;
   onStartMove: (event: ReactPointerEvent, block: StageplanBlock) => void;
   onStartRotate: (event: ReactPointerEvent, block: StageplanBlock) => void;
-  onStartResize: (
-    event: ReactPointerEvent,
-    block: StageplanBlock,
-    handle: ZoneHandle,
-  ) => void;
 };
 
 function BulletGroup({ bullets }: { bullets: readonly string[] }) {
@@ -50,10 +33,8 @@ function BulletGroup({ bullets }: { bullets: readonly string[] }) {
 }
 
 /**
- * Karta je tištěný box, zóna je obrys uvnitř (R3). Po F7 kartu měří **jen
- * text**, takže obrys zóny může ležet i vně karty: karta už nikdy neroste,
- * aby zónu pohltila (R4). Právě to je viditelná zpětná vazba — zvětšení zóny,
- * které tisk nepřevezme, je na první pohled poznat.
+ * Karta je tištěný box a nic jiného se v ní nekreslí (R5). Po F7 ji měří
+ * **jen text**, takže zvětšení nebo zmenšení obsahu je na první pohled vidět.
  *
  * Geometrie jde do `style` jako CSS proměnné, ne jako hotové deklarace —
  * vzhled zůstává v CSS, v komponentě je jen spočítané umístění.
@@ -67,7 +48,6 @@ export function StageBlock({
   onSelect,
   onStartMove,
   onStartRotate,
-  onStartResize,
 }: StageBlockProps) {
   const cardWidthM = print?.footprint.widthM ?? block.widthM;
   const cardDepthM = print?.footprint.depthM ?? block.depthM;
@@ -77,8 +57,6 @@ export function StageBlock({
     "--card-x": `${scale.toPx(block.centerXM - cardWidthM / 2)}px`,
     "--card-y": `${scale.toPx(block.centerYM - cardDepthM / 2)}px`,
     "--block-rot": `${block.rotationDeg}deg`,
-    "--zone-w": `${scale.toPx(block.widthM)}px`,
-    "--zone-h": `${scale.toPx(block.depthM)}px`,
     "--block-font": fontPx === null ? undefined : `${fontPx}px`,
   } as CSSProperties;
 
@@ -94,19 +72,6 @@ export function StageBlock({
         onStartMove(event, block);
       }}
     >
-      <div className="stage-block__zone">
-        {isSelected
-          ? ZONE_HANDLES.map((handle) => (
-              <button
-                key={handle}
-                type="button"
-                className={`stage-block__handle stage-block__handle--${handle}`}
-                aria-label={`Resize zone (${handle})`}
-                onPointerDown={(event) => onStartResize(event, block, handle)}
-              />
-            ))
-          : null}
-      </div>
       <div className="stage-block__label">
         {box ? box.header : LABEL_BY_SLOT[block.slot]}
       </div>
