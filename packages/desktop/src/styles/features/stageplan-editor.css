@@ -23,6 +23,8 @@
 
 .stage-toolbar {
   display: flex;
+  /* Na úzkém okně se lišta zalomí, místo aby vyjela z okna. */
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-4);
   padding: var(--sp-4) var(--sp-5);
@@ -36,6 +38,9 @@
 
 .stage-toolbar__meta {
   display: flex;
+  /* Měřítko a rozměr pódia se zalomí pod sebe, nejsou uříznuté. */
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   gap: var(--sp-4);
   margin-left: auto;
@@ -75,7 +80,9 @@
 
 .stage-editor__body {
   display: grid;
-  grid-template-columns: 1fr 296px;
+  /* minmax(0, …) místo 1fr: sloupec plochy smí jít pod šířku plochy, jinak
+     vytlačí inspektor za okraj okna. */
+  grid-template-columns: minmax(0, 1fr) 296px;
   min-height: 0;
 }
 
@@ -84,6 +91,10 @@
   place-items: center;
   padding: var(--sp-5);
   min-height: 0;
+  /* Rám se řídí sloupcem, ne plochou; ResizeObserver tak měří dostupné místo
+     a plocha se po zúžení okna zmenší. */
+  min-width: 0;
+  overflow: hidden;
 }
 
 .stage-canvas {
