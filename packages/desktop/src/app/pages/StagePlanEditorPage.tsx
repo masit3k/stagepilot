@@ -23,15 +23,8 @@ import { BlockInspector } from "../components/stageplan/BlockInspector";
 import { EditorFooter } from "../components/stageplan/EditorFooter";
 import { EditorToolbar } from "../components/stageplan/EditorToolbar";
 import { StageCanvas } from "../components/stageplan/StageCanvas";
-import {
-  LABEL_BY_SLOT,
-  formatScale,
-  narrowestZoneSlot,
-} from "../components/stageplan/blockContent";
-import {
-  resolveBlockPrint,
-  resolvePrintScaleBlocks,
-} from "../components/stageplan/blockPrint";
+import { formatScale } from "../components/stageplan/blockContent";
+import { resolveBlockPrint } from "../components/stageplan/blockPrint";
 import { useEditorKeyboard } from "../components/stageplan/useEditorKeyboard";
 import { useLayoutHistory } from "../components/stageplan/useLayoutHistory";
 import { resolveBlockSlotsFromPayload } from "../domain/stageplan/resolveBlockSlotsFromPayload";
@@ -263,21 +256,12 @@ export function StagePlanEditorPage({
 
   // Jedno měřítko pro plochu i pro čísla v panelu. Stejná funkce jako renderer (R10).
   const printScale = printGeometry
-    ? resolvePrintScale({
-        stage: area,
-        blocks: resolvePrintScaleBlocks({
-          blocks: state.layout.blocks,
-          geometry: printGeometry,
-        }),
-        area: printGeometry.area,
-      })
+    ? resolvePrintScale({ stage: area, area: printGeometry.area })
     : null;
 
-  const narrowestSlot = narrowestZoneSlot(state.layout.blocks);
-  const scaleNote =
-    printScale && narrowestSlot
-      ? `SCALE ${formatScale(printScale.mmPerM)} · NARROWEST ZONE: ${LABEL_BY_SLOT[narrowestSlot]}`
-      : null;
+  const scaleNote = printScale
+    ? `SCALE ${formatScale(printScale.mmPerM)}`
+    : null;
 
   const selectedBlock =
     state.layout.blocks.find((block) => block.slot === selectedSlot) ?? null;

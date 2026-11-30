@@ -97,10 +97,8 @@ describe("default arrangement stays printable", () => {
   });
 
   it("prints the default arrangement on a stage narrower than 10 m without throwing", () => {
-    // Finding 1: rescaleForStage (F5a) drží rozměry zón beze změny, jen
-    // přepočítá středy — na malém pódiu proto zóny bez pohnutí jediným
-    // blokem začnou překrývat. To je pravdivá informace o namačkaném pódiu,
-    // ne chyba k odmítnutí; export musí uspět, ne skončit kolizní hláškou.
+    // Výchozí rozmístění musí jít vytisknout i na malém pódiu; boxy se tam
+    // nepřekrývají (zóny už nehrají roli).
     const layout = buildDefaultLayout({
       slots: FIVE,
       stage: { widthM: 8, depthM: 5 },
@@ -111,13 +109,9 @@ describe("default arrangement stays printable", () => {
     ).not.toThrow();
   });
 
-  it("throws when the zones are apart but the printed boxes overlap", () => {
-    // Přesně ten případ, kdy má pojistka zůstat: zóny 1×1 m jsou 1,5 m od
-    // sebe (mezera i s rezervou na měřítko), takže samy o sobě nikdy
-    // nekolidují. Box po R3 roste podle svého textu, ne podle podlahy — s
-    // reálným obsahem (bicí i basa mají odrážky) na tuhle vzdálenost nevejde:
-    // to je artefakt textu, ne stav uložený v rozmístění, a export na něm
-    // musí spadnout.
+  it("throws when the printed boxes overlap", () => {
+    // Box roste podle svého textu — s reálným obsahem (bicí i basa mají
+    // odrážky) se na 1,5 m od sebe nevejde a export na tom musí spadnout.
     const layout = {
       stage: { widthM: 10, depthM: 6 },
       blocks: [

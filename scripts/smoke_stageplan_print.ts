@@ -298,9 +298,9 @@ async function run(): Promise<number> {
       );
     }
 
-    // Kolo bloků, které narostou na svou textovou šířku, umí kolidovat na
-    // pódiu — to je pravdivá informace o rozmístění (viz findArtifactCollisions
-    // ve stageplan.ts), ne vada, kterou tahle kontrola hlídá. Takový projekt se
+    // Projekt, jehož boxy se na pódiu překrývají, plán nesestaví — je to chyba
+    // rozmístění, kterou editor označí (R4/R5), ne vada, kterou hlídá tahle
+    // kontrola. Takový projekt se
     // hlásí zvlášť jako SKIPPED a nesmí sám o sobě shodit exit kód — jinak je
     // skript trvale červený z důvodu, který nemá se skutečnou kontrolou nic
     // společného, a nikdo mu pak nevěří (přesně tak přežila fontová chyba fáze).

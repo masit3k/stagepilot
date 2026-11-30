@@ -10,7 +10,6 @@ import {
 } from "../../../domain/pipeline/pdf/buildPdfStageplanPrintModel.js";
 import {
   type PrintRect,
-  findPrintCollisions,
   rectAabbMm,
 } from "../../../domain/stageplan/print/printCollisions.js";
 import {
@@ -18,9 +17,12 @@ import {
   computePrintFootprintMm,
 } from "../../../domain/stageplan/print/printFootprint.js";
 import {
+  findPrintLayoutProblems,
+  toPrintRect,
+} from "../../../domain/stageplan/print/printLayout.js";
+import {
   type PrintScale,
   resolvePrintScale,
-  toPrintScaleBlock,
 } from "../../../domain/stageplan/print/printScale.js";
 import { escapeHtml } from "../escapeHtml.js";
 import { parsePt, pdfChromeHeights, pdfLayout } from "../layout.js";
@@ -151,30 +153,6 @@ function formatStageCaption(stage: StageplanStageSize | null): string | null {
   return `PÓDIUM ${format(stage.widthM)} × ${format(stage.depthM)} m`;
 }
 
-/** Nezávislé na pořadí páru — kolize se srovnávají mezi dvěma sadami obdélníků. */
-function collisionKey(a: StageplanBlockSlot, b: StageplanBlockSlot): string {
-  return a < b ? `${a}|${b}` : `${b}|${a}`;
-}
-
-/**
- * Finding 1: kolize se hlídá dvakrát — jednou nad tištěnými boxy (co se
- * skutečně tiskne) a jednou nad holými zónami (co F5a uložila). Pár, který
- * koliduje jako zóna, je pravdivá informace o namačkaném pódiu (F5a) a tiskne
- * se; pár, který koliduje jen jako box, je artefakt toho, že box narostl nad
- * zónu, aby unesl text (R1), a to je přesně ten případ, kdy má export selhat.
- */
-function findArtifactCollisions(
-  boxRects: readonly PrintRect[],
-  zoneRects: readonly PrintRect[],
-): Array<readonly [StageplanBlockSlot, StageplanBlockSlot]> {
-  const zoneCollisionKeys = new Set(
-    findPrintCollisions(zoneRects).map(([a, b]) => collisionKey(a, b)),
-  );
-  return findPrintCollisions(boxRects).filter(
-    ([a, b]) => !zoneCollisionKeys.has(collisionKey(a, b)),
-  );
-}
-
 /** Milimetrová tolerance pro srovnání s hranou rámu pódia. */
 const OVERFLOW_EPSILON_MM = 0.01;
 
@@ -224,17 +202,9 @@ export function buildStageplanPlan(
     ]),
   );
 
-  // Stopa boxu na měřítku nezávisí (text se sází v bodech), takže se počítá
-  // první a měřítko ji bere jako vstup (R3, R6).
+  // Měřítko závisí jen na pódiu a ploše (R3); stopa boxu do něj nevstupuje.
   const scale = resolvePrintScale({
     stage: vm.layout.stage,
-    blocks: vm.layout.blocks.map((block) => {
-      const footprint = footprintBySlot.get(block.slot);
-      if (!footprint) {
-        throw new Error(`Missing print footprint for block ${block.slot}`);
-      }
-      return toPrintScaleBlock({ zone: block, footprint });
-    }),
     area: stageplanPrintGeometry.area,
   });
 
@@ -244,31 +214,14 @@ export function buildStageplanPlan(
       throw new Error(`Missing print footprint for block ${block.slot}`);
     }
 
-    return {
-      slot: block.slot,
-      centerXMm: scale.toMm(block.centerXM),
-      centerYMm: scale.toMm(block.centerYM),
-      widthMm: footprint.widthMm,
-      heightMm: footprint.heightMm,
-      rotationDeg: block.rotationDeg,
-    };
+    return toPrintRect({ block, footprint, scale });
   });
 
-  // Zóny při stejném středu a otočení jako boxy, ale v rozměru zóny samotné
-  // (F5a) — druhá sada rozhoduje, které kolize jsou pravdivá informace o
-  // namačkaném pódiu a které jsou artefakt boxu přerostlého nad zónu (Finding 1).
-  const zoneRects: PrintRect[] = vm.layout.blocks.map((block) => ({
-    slot: block.slot,
-    centerXMm: scale.toMm(block.centerXM),
-    centerYMm: scale.toMm(block.centerYM),
-    widthMm: scale.toMm(block.widthM),
-    heightMm: scale.toMm(block.depthM),
-    rotationDeg: block.rotationDeg,
-  }));
-
-  const artifactCollisions = findArtifactCollisions(rects, zoneRects);
-  if (artifactCollisions.length > 0) {
-    const pairs = artifactCollisions.map(([a, b]) => `${a} × ${b}`).join(", ");
+  // Každý překryv tištěných boxů je chyba (R4). Přesahy (`overhangs`) export
+  // nečte, o přetečení rozhoduje union bbox níže.
+  const { collisions } = findPrintLayoutProblems({ rects, scale });
+  if (collisions.length > 0) {
+    const pairs = collisions.map(([a, b]) => `${a} × ${b}`).join(", ");
     throw new Error(
       `Stageplan print collision: ${pairs}. Blocks overlap on paper — rearrange them in the editor.`,
     );

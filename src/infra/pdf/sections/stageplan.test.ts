@@ -102,6 +102,33 @@ describe("stageplan print geometry", () => {
     ).toBeCloseTo(1.2 * mmPerM, 2);
   });
 
+  it("keeps the plan at the tolerance-only scale whatever the stored zone (R3)", () => {
+    const plan = buildStageplanPlan({
+      ...emptyStageplan({
+        stage: null,
+        blocks: [
+          {
+            slot: "drums",
+            centerXM: 6,
+            centerYM: 4,
+            widthM: 0.5,
+            depthM: 0.5,
+            rotationDeg: 0,
+          },
+        ],
+      }),
+      inputs: [
+        { channelNo: 1, label: "Kick", group: "drums" },
+        { channelNo: 2, label: "Snare", group: "drums" },
+        { channelNo: 3, label: "Hi-hat", group: "drums" },
+      ],
+    });
+
+    // Box bicích je mnohem širší než zóna 0,5 m, a měřítko se přesto nemění:
+    // 162,5375 / (12 + 2 × 0,2) = 13,1079 mm/m → 12 m = 157,294 mm.
+    expect(plan.stage.widthMm).toBeCloseTo(157.294, 2);
+  });
+
   it("pads the box symmetrically and lifts the power row off the bullets", () => {
     const plan = buildStageplanPlan(
       emptyStageplan({
@@ -235,10 +262,9 @@ describe("stageplan print geometry", () => {
     );
   });
 
-  it("prints blocks whose zones already overlap on a cramped stage", () => {
-    // F5a's rescaleForStage leaves zone sizes untouched when the stage
-    // shrinks, so zone overlap is the model's honest way of saying "cramped
-    // stage" (see rescaleForStage.ts). Finding 1 says this must print.
+  it("refuses to print blocks whose boxes overlap, whatever their zones", () => {
+    // Každý překryv tištěných boxů je chyba exportu; výjimka pro páry překryté
+    // i zónou zmizela se zónou (spec R4).
     expect(() =>
       buildStageplanPlan(
         emptyStageplan({
@@ -263,7 +289,9 @@ describe("stageplan print geometry", () => {
           ],
         }),
       ),
-    ).not.toThrow();
+    ).toThrow(
+      /collision: drums × bass\. Blocks overlap on paper — rearrange them in the editor\./,
+    );
   });
 
   it("builds boxes and content for the fixture project", async () => {

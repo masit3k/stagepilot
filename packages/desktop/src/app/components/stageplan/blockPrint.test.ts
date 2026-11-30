@@ -3,11 +3,8 @@ import type { StageplanBlock } from "../../../../../../src/domain/model/types";
 import type { StageplanPrintBox } from "../../../../../../src/domain/pipeline/pdf/buildPdfStageplanPrintModel";
 import { computePrintFootprintMm } from "../../../../../../src/domain/stageplan/print/printFootprint";
 import type { StageplanPrintGeometry } from "../../../../../../src/domain/stageplan/print/printMetrics";
-import {
-  resolvePrintScale,
-  toPrintScaleBlock,
-} from "../../../../../../src/domain/stageplan/print/printScale";
-import { resolveBlockPrint, resolvePrintScaleBlocks } from "./blockPrint";
+import { resolvePrintScale } from "../../../../../../src/domain/stageplan/print/printScale";
+import { resolveBlockPrint } from "./blockPrint";
 
 /** Skutečná tisková plocha strany 2 — stejná čísla jako printScale.test.ts a
  *  printFootprint.test.ts. */
@@ -55,19 +52,7 @@ function geometry(boxes: StageplanPrintBox[]): StageplanPrintGeometry {
 }
 
 /** Reálný výstup resolvePrintScale, ne vymyšlené číslo — stejný nominál 12 × 8 m. */
-const scale = resolvePrintScale({
-  stage: null,
-  blocks: [
-    toPrintScaleBlock({
-      zone: block(),
-      footprint: computePrintFootprintMm({
-        box: box(),
-        typography: TYPOGRAPHY,
-      }),
-    }),
-  ],
-  area: AREA,
-});
+const scale = resolvePrintScale({ stage: null, area: AREA });
 
 describe("resolveBlockPrint", () => {
   it("returns null without print geometry", () => {
@@ -147,22 +132,5 @@ describe("resolveBlockPrint", () => {
       (withLeader?.footprint.depthM ?? 0) -
         (withoutLeader?.footprint.depthM ?? 0),
     ).toBeCloseTo(lineM, 6);
-  });
-
-  it("builds one scale input per block, missing boxes reserving nothing", () => {
-    const blocks = [block({ slot: "guitar" }), block({ slot: "bass" })];
-    const inputs = resolvePrintScaleBlocks({
-      blocks,
-      geometry: geometry([box({ slot: "guitar" })]),
-    });
-
-    expect(inputs).toHaveLength(2);
-    expect(inputs[0]?.boxWidthMm).toBeGreaterThan(0);
-    expect(inputs[1]).toEqual({
-      zoneWidthM: 2.7,
-      zoneDepthM: 1.4,
-      boxWidthMm: 0,
-      boxHeightMm: 0,
-    });
   });
 });

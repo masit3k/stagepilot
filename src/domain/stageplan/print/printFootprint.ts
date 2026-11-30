@@ -45,8 +45,8 @@ export type PrintBoxText = Pick<
  * vždycky `text`, takže maximum jen zakrývalo, že zóna a karta jsou dvě různé
  * věci — zóna je místo na pódiu, karta je štítek se seznamem kanálů.
  *
- * Šířka je na měřítku nezávislá, protože text se sází v bodech. Právě proto
- * může `resolvePrintScale` brát stopu jako vstup a nemusí iterovat.
+ * Šířka je na měřítku nezávislá, protože text se sází v bodech. Na metry ji
+ * proto převádí až aktuální měřítko (`PrintScale.toM`).
  */
 export function computePrintFootprintMm(args: {
   readonly box: PrintBoxText;
