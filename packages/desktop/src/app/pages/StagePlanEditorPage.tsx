@@ -293,7 +293,7 @@ export function StagePlanEditorPage({
   const selectedBlock =
     state.layout.blocks.find((block) => block.slot === selectedSlot) ?? null;
   // Stejná funkce, jakou plocha kreslí karty — jiný zdroj by lhal (R10).
-  const printedZone = selectedBlock
+  const selectedPrint = selectedBlock
     ? resolveBlockPrint({
         block: selectedBlock,
         geometry: printGeometry,
@@ -334,6 +334,7 @@ export function StagePlanEditorPage({
             printGeometry={printGeometry}
             printScale={printScale}
             boxes={editorPrint.boxes}
+            problems={editorPrint.problems}
             onSelect={setSelectedSlot}
             onChangeBlock={updateBlock}
             onGestureStart={() =>
@@ -347,7 +348,8 @@ export function StagePlanEditorPage({
           <BlockInspector
             blocks={state.layout.blocks}
             selectedSlot={selectedSlot}
-            printedZone={printedZone}
+            selectedPrint={selectedPrint}
+            problems={editorPrint.problems}
             onSelect={setSelectedSlot}
             onRotateBy={rotateSelectedBy}
             onReset={resetArrangement}

@@ -142,7 +142,53 @@ describe("resolveEditorPrintState", () => {
         layout: { stage: null, blocks: [block()] },
         geometry: null,
       }),
-    ).toEqual({ scale: null, boxes: {} });
+    ).toEqual({
+      scale: null,
+      boxes: {},
+      problems: { collisions: [], overhangs: [] },
+    });
+  });
+
+  it("reports colliding blocks from the same rectangles the export builds", () => {
+    const state = resolveEditorPrintState({
+      layout: {
+        stage: null,
+        blocks: [
+          block({ slot: "guitar", centerXM: 6, centerYM: 4 }),
+          block({ slot: "bass", centerXM: 6.2, centerYM: 4 }),
+        ],
+      },
+      geometry: geometry([box({ slot: "guitar" }), box({ slot: "bass" })]),
+    });
+
+    expect(state.problems.collisions).toEqual([["guitar", "bass"]]);
+  });
+
+  it("flags a stored block that reaches past the stage edge", () => {
+    const stored = block({ slot: "guitar", centerXM: 0.1, centerYM: 4 });
+    const state = resolveEditorPrintState({
+      layout: { stage: null, blocks: [stored] },
+      geometry: geometry([box({ slot: "guitar" })]),
+    });
+
+    expect(state.problems.overhangs).toEqual(["guitar"]);
+    // Jen označit — pozici smí změnit až gesto uživatele.
+    expect(stored.centerXM).toBe(0.1);
+  });
+
+  it("skips blocks whose print box has not arrived", () => {
+    const state = resolveEditorPrintState({
+      layout: {
+        stage: null,
+        blocks: [
+          block({ slot: "guitar", centerXM: 6, centerYM: 4 }),
+          block({ slot: "bass", centerXM: 0, centerYM: 4 }),
+        ],
+      },
+      geometry: geometry([box({ slot: "guitar" })]),
+    });
+
+    expect(state.problems).toEqual({ collisions: [], overhangs: [] });
   });
 
   it("sizes boxes at the scale of the stage it is given", () => {

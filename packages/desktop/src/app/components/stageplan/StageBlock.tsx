@@ -12,6 +12,8 @@ type StageBlockProps = {
   print: BlockPrint | null;
   /** null = písmo by bylo nečitelné, ukaž jen hlavičku (R5). */
   fontPx: number | null;
+  /** Překryv s jiným boxem nebo přesah za pódium (R5). */
+  hasProblem: boolean;
   onSelect: (slot: StageplanBlock["slot"]) => void;
   onStartMove: (event: ReactPointerEvent, block: StageplanBlock) => void;
   onStartRotate: (event: ReactPointerEvent, block: StageplanBlock) => void;
@@ -35,6 +37,8 @@ function BulletGroup({ bullets }: { bullets: readonly string[] }) {
 /**
  * Karta je tištěný box a nic jiného se v ní nekreslí (R5). Po F7 ji měří
  * **jen text**, takže zvětšení nebo zmenšení obsahu je na první pohled vidět.
+ * Umisťuje se středem; bez tiskové geometrie je to jen hlavička a zóna se jako
+ * náhradní rozměr nepoužije (spec R2).
  *
  * Geometrie jde do `style` jako CSS proměnné, ne jako hotové deklarace —
  * vzhled zůstává v CSS, v komponentě je jen spočítané umístění.
@@ -45,27 +49,33 @@ export function StageBlock({
   isSelected,
   print,
   fontPx,
+  hasProblem,
   onSelect,
   onStartMove,
   onStartRotate,
 }: StageBlockProps) {
-  const cardWidthM = print?.footprint.widthM ?? block.widthM;
-  const cardDepthM = print?.footprint.depthM ?? block.depthM;
   const geometry = {
-    "--card-w": `${scale.toPx(cardWidthM)}px`,
-    "--card-h": `${scale.toPx(cardDepthM)}px`,
-    "--card-x": `${scale.toPx(block.centerXM - cardWidthM / 2)}px`,
-    "--card-y": `${scale.toPx(block.centerYM - cardDepthM / 2)}px`,
+    "--card-cx": `${scale.toPx(block.centerXM)}px`,
+    "--card-cy": `${scale.toPx(block.centerYM)}px`,
+    "--card-w": print ? `${scale.toPx(print.footprint.widthM)}px` : undefined,
+    "--card-h": print ? `${scale.toPx(print.footprint.depthM)}px` : undefined,
     "--block-rot": `${block.rotationDeg}deg`,
     "--block-font": fontPx === null ? undefined : `${fontPx}px`,
   } as CSSProperties;
 
   const box = print?.box ?? null;
   const showBullets = box !== null && fontPx !== null;
+  const className = [
+    "stage-block",
+    isSelected ? "stage-block--selected" : "",
+    hasProblem ? "stage-block--problem" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <div
-      className={`stage-block${isSelected ? " stage-block--selected" : ""}`}
+      className={className}
       style={geometry}
       onPointerDown={(event) => {
         onSelect(block.slot);
@@ -98,7 +108,9 @@ export function StageBlock({
           ) : null}
         </div>
       ) : null}
-      <div className="stage-block__rotation">{block.rotationDeg}°</div>
+      {box ? (
+        <div className="stage-block__rotation">{block.rotationDeg}°</div>
+      ) : null}
       {isSelected ? (
         <button
           type="button"

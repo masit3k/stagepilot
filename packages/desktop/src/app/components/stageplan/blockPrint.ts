@@ -8,7 +8,16 @@ import type {
   BoxSizeM,
   BoxSizesBySlot,
 } from "../../../../../../src/domain/stageplan/layout/blockOps";
-import { computePrintFootprintMm } from "../../../../../../src/domain/stageplan/print/printFootprint";
+import type { PrintRect } from "../../../../../../src/domain/stageplan/print/printCollisions";
+import {
+  type PrintFootprintMm,
+  computePrintFootprintMm,
+} from "../../../../../../src/domain/stageplan/print/printFootprint";
+import {
+  type PrintLayoutProblems,
+  findPrintLayoutProblems,
+  toPrintRect,
+} from "../../../../../../src/domain/stageplan/print/printLayout";
 import type { StageplanPrintGeometry } from "../../../../../../src/domain/stageplan/print/printMetrics";
 import {
   type PrintScale,
@@ -19,6 +28,8 @@ export type BlockPrint = {
   readonly box: StageplanPrintBox;
   /** Rozměr tištěného boxu v metrech — karta se kreslí v něm (R3). */
   readonly footprint: BoxSizeM;
+  /** Tatáž stopa v milimetrech — vstup pro `toPrintRect`. */
+  readonly footprintMm: PrintFootprintMm;
 };
 
 /**
@@ -45,6 +56,7 @@ export function resolveBlockPrint(args: {
 
   return {
     box,
+    footprintMm: footprint,
     footprint: {
       widthM: scale.toM(footprint.widthMm),
       depthM: scale.toM(footprint.heightMm),
@@ -56,11 +68,16 @@ export type EditorPrintState = {
   readonly scale: PrintScale | null;
   /** Rozměr tištěného boxu podle slotu; blok bez tiskového boxu tu chybí. */
   readonly boxes: BoxSizesBySlot;
+  /** Kolize a přesahy tištěných boxů; bez tiskové geometrie prázdné. */
+  readonly problems: PrintLayoutProblems;
 };
 
+const NO_PROBLEMS: PrintLayoutProblems = { collisions: [], overhangs: [] };
+
 /**
- * Měřítko a rozměry boxů pro dané rozvržení. Rozměr boxu v metrech závisí na
- * pódiu, takže volající předává rozvržení s pódiem, pro které se počítá.
+ * Měřítko, rozměry boxů a problémy pro dané rozvržení. Rozměr boxu v metrech
+ * závisí na pódiu, takže volající předává rozvržení s pódiem, pro které se
+ * počítá. Rozvržení se jen čte — nic se samo nepřesouvá.
  */
 export function resolveEditorPrintState(args: {
   readonly layout: StageplanLayout;
@@ -71,9 +88,15 @@ export function resolveEditorPrintState(args: {
     ? resolvePrintScale({ stage: layout.stage, area: geometry.area })
     : null;
   const boxes: Partial<Record<StageplanBlockSlot, BoxSizeM>> = {};
+  const rects: PrintRect[] = [];
   for (const block of layout.blocks) {
     const print = resolveBlockPrint({ block, geometry, scale });
-    if (print) boxes[block.slot] = print.footprint;
+    if (!print || !scale) continue;
+    boxes[block.slot] = print.footprint;
+    rects.push(toPrintRect({ block, footprint: print.footprintMm, scale }));
   }
-  return { scale, boxes };
+  const problems = scale
+    ? findPrintLayoutProblems({ rects, scale })
+    : NO_PROBLEMS;
+  return { scale, boxes, problems };
 }

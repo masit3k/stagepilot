@@ -6,9 +6,11 @@ import type {
 } from "../../../../../../src/domain/model/types";
 import type { BoxSizesBySlot } from "../../../../../../src/domain/stageplan/layout/blockOps";
 import { createStageScale } from "../../../../../../src/domain/stageplan/layout/scale";
+import type { PrintLayoutProblems } from "../../../../../../src/domain/stageplan/print/printLayout";
 import type { StageplanPrintGeometry } from "../../../../../../src/domain/stageplan/print/printMetrics";
 import type { PrintScale } from "../../../../../../src/domain/stageplan/print/printScale";
 import { StageBlock } from "./StageBlock";
+import { describeBlockProblems } from "./blockContent";
 import { resolveBlockFontPx } from "./blockFont";
 import { resolveBlockPrint } from "./blockPrint";
 import { useBlockDrag } from "./useBlockDrag";
@@ -22,6 +24,7 @@ type StageCanvasProps = {
   printGeometry: StageplanPrintGeometry | null;
   printScale: PrintScale | null;
   boxes: BoxSizesBySlot;
+  problems: PrintLayoutProblems;
   onSelect: (slot: StageplanBlockSlot | null) => void;
   onChangeBlock: (slot: StageplanBlockSlot, next: StageplanBlock) => void;
   onGestureStart: () => void;
@@ -36,6 +39,7 @@ export function StageCanvas({
   printGeometry,
   printScale,
   boxes,
+  problems,
   onSelect,
   onChangeBlock,
   onGestureStart,
@@ -89,6 +93,7 @@ export function StageCanvas({
               scale: printScale,
             })}
             fontPx={fontPx}
+            hasProblem={describeBlockProblems(block.slot, problems).length > 0}
             onSelect={onSelect}
             onStartMove={startMove}
             onStartRotate={startRotate}

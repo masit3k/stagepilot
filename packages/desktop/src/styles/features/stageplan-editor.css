@@ -121,11 +121,11 @@
 
 .stage-block {
   position: absolute;
-  left: var(--card-x);
-  top: var(--card-y);
-  width: var(--card-w);
-  height: var(--card-h);
-  transform: rotate(var(--block-rot));
+  left: var(--card-cx);
+  top: var(--card-cy);
+  width: var(--card-w, auto);
+  height: var(--card-h, auto);
+  transform: translate(-50%, -50%) rotate(var(--block-rot));
   transform-origin: center;
   display: flex;
   flex-direction: column;
@@ -152,6 +152,12 @@
   box-shadow: var(--elevation-block-selected);
   /* Karty se mohou překrývat — vybraná ať je vždy nahoře a klikatelná. */
   z-index: 1;
+}
+
+/* Přesně podmínky, na kterých export spadne nebo box vyčnívá za pódium (R5). */
+.stage-block--problem {
+  outline: 2px dashed var(--color-danger-solid);
+  outline-offset: 2px;
 }
 
 .stage-block__label {
@@ -278,6 +284,18 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Editor je tmavý v obou tématech, proto přímo tmavý token, ne
+   --color-danger-text, který se ve světlém tématu přepne na tmavou červenou. */
+.stage-inspector__problems {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--sp-mono-xs);
+  color: var(--sp-danger-dark);
 }
 
 .stage-inspector__item {
