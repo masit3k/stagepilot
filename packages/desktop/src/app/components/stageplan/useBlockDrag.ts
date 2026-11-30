@@ -6,6 +6,7 @@ import type {
   StageplanStageSize,
 } from "../../../../../../src/domain/model/types";
 import {
+  type BoxSizesBySlot,
   moveBlockTo,
   rotateBlockTo,
 } from "../../../../../../src/domain/stageplan/layout/blockOps";
@@ -24,6 +25,8 @@ type BlockDragArgs = {
   scale: StageScale;
   area: StageplanStageSize;
   snap: boolean;
+  /** Rozměry tištěných boxů dodává stránka, hook nic neměří. */
+  boxes: BoxSizesBySlot;
   onChange: (slot: StageplanBlockSlot, next: StageplanBlock) => void;
   /** Jednou na začátku gesta — odsud si stránka bere snapshot pro undo. */
   onGestureStart: () => void;
@@ -32,7 +35,8 @@ type BlockDragArgs = {
 
 /**
  * Hook drží jen ukazatel gesta a výchozí bod. Snap, clamp i zaokrouhlení dělá
- * doména — tady se pixely jen převedou na metry.
+ * doména — tady se pixely jen převedou na metry. Rozměr boxu dodává stránka,
+ * hook nic neměří.
  */
 export function useBlockDrag(args: BlockDragArgs) {
   const gestureRef = useRef<Gesture | null>(null);
@@ -60,7 +64,11 @@ export function useBlockDrag(args: BlockDragArgs) {
               centerXM: gesture.block.centerXM + deltaXM,
               centerYM: gesture.block.centerYM + deltaYM,
             },
-            { area: current.area, snap: current.snap },
+            {
+              area: current.area,
+              snap: current.snap,
+              box: current.boxes[gesture.block.slot] ?? null,
+            },
           ),
         );
         return;
@@ -76,6 +84,7 @@ export function useBlockDrag(args: BlockDragArgs) {
         rotateBlockTo(gesture.block, degrees, {
           area: current.area,
           snap: current.snap,
+          box: current.boxes[gesture.block.slot] ?? null,
         }),
       );
     }

@@ -4,7 +4,7 @@ import type { StageplanPrintBox } from "../../../../../../src/domain/pipeline/pd
 import { computePrintFootprintMm } from "../../../../../../src/domain/stageplan/print/printFootprint";
 import type { StageplanPrintGeometry } from "../../../../../../src/domain/stageplan/print/printMetrics";
 import { resolvePrintScale } from "../../../../../../src/domain/stageplan/print/printScale";
-import { resolveBlockPrint } from "./blockPrint";
+import { resolveBlockPrint, resolveEditorPrintState } from "./blockPrint";
 
 /** Skutečná tisková plocha strany 2 — stejná čísla jako printScale.test.ts a
  *  printFootprint.test.ts. */
@@ -132,5 +132,43 @@ describe("resolveBlockPrint", () => {
       (withLeader?.footprint.depthM ?? 0) -
         (withoutLeader?.footprint.depthM ?? 0),
     ).toBeCloseTo(lineM, 6);
+  });
+});
+
+describe("resolveEditorPrintState", () => {
+  it("returns no scale and no boxes without print geometry", () => {
+    expect(
+      resolveEditorPrintState({
+        layout: { stage: null, blocks: [block()] },
+        geometry: null,
+      }),
+    ).toEqual({ scale: null, boxes: {} });
+  });
+
+  it("sizes boxes at the scale of the stage it is given", () => {
+    const blocks = [block({ slot: "guitar" }), block({ slot: "bass" })];
+    const nominal = resolveEditorPrintState({
+      layout: { stage: null, blocks },
+      geometry: geometry([box({ slot: "guitar" })]),
+    });
+    const small = resolveEditorPrintState({
+      layout: { stage: { widthM: 6, depthM: 4 }, blocks },
+      geometry: geometry([box({ slot: "guitar" })]),
+    });
+    const footprintMm = computePrintFootprintMm({
+      box: box(),
+      typography: TYPOGRAPHY,
+    });
+
+    expect(nominal.boxes.guitar?.widthM).toBeCloseTo(
+      nominal.scale?.toM(footprintMm.widthMm) ?? Number.NaN,
+      6,
+    );
+    // Menší pódium = větší mm/m, takže tentýž box zabere míň metrů.
+    expect(small.boxes.guitar?.widthM ?? 0).toBeLessThan(
+      nominal.boxes.guitar?.widthM ?? 0,
+    );
+    // Bez tiskového boxu žádný rozměr — a zóna se jako náhrada nepoužije.
+    expect(nominal.boxes.bass).toBeUndefined();
   });
 });

@@ -2,13 +2,13 @@ import fs from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import type { DocumentViewModel } from "../../../domain/model/types.js";
 import { buildDocument } from "../../../domain/pipeline/buildDocument.js";
-import { OVERHANG_TOLERANCE_M } from "../../../domain/stageplan/layout/blockOps.js";
 import {
   NOMINAL_STAGE,
   buildDefaultLayout,
 } from "../../../domain/stageplan/layout/defaultLayout.js";
 import { STAGEPLAN_BLOCK_SLOTS } from "../../../domain/stageplan/layout/slots.js";
 import { computePrintFootprintMm } from "../../../domain/stageplan/print/printFootprint.js";
+import { OVERHANG_TOLERANCE_M } from "../../../domain/stageplan/print/printScale.js";
 import { loadRepository } from "../../fs/repo.js";
 import { pdfLayout } from "../layout.js";
 import {

@@ -17,14 +17,16 @@ import { isStageplanLayoutDirty } from "../../../../../src/domain/stageplan/layo
 import { mergeWithLineup } from "../../../../../src/domain/stageplan/layout/mergeWithLineup";
 import { rescaleForStage } from "../../../../../src/domain/stageplan/layout/rescaleForStage";
 import type { StageplanPrintGeometry } from "../../../../../src/domain/stageplan/print/printMetrics";
-import { resolvePrintScale } from "../../../../../src/domain/stageplan/print/printScale";
 import { useToast } from "../../components/ui/toast/useToast";
 import { BlockInspector } from "../components/stageplan/BlockInspector";
 import { EditorFooter } from "../components/stageplan/EditorFooter";
 import { EditorToolbar } from "../components/stageplan/EditorToolbar";
 import { StageCanvas } from "../components/stageplan/StageCanvas";
 import { formatScale } from "../components/stageplan/blockContent";
-import { resolveBlockPrint } from "../components/stageplan/blockPrint";
+import {
+  resolveBlockPrint,
+  resolveEditorPrintState,
+} from "../components/stageplan/blockPrint";
 import { useEditorKeyboard } from "../components/stageplan/useEditorKeyboard";
 import { useLayoutHistory } from "../components/stageplan/useLayoutHistory";
 import { resolveBlockSlotsFromPayload } from "../domain/stageplan/resolveBlockSlotsFromPayload";
@@ -172,6 +174,10 @@ export function StagePlanEditorPage({
     setState((current) => {
       if (current.kind !== "ready" || selectedSlot === null) return current;
       const area = current.layout.stage ?? NOMINAL_STAGE;
+      const { boxes } = resolveEditorPrintState({
+        layout: current.layout,
+        geometry: printGeometry,
+      });
       history.push(current.layout);
       return {
         ...current,
@@ -179,7 +185,10 @@ export function StagePlanEditorPage({
           stage: current.layout.stage,
           blocks: current.layout.blocks.map((block) =>
             block.slot === selectedSlot
-              ? nudgeBlockBy(block, delta, { area })
+              ? nudgeBlockBy(block, delta, {
+                  area,
+                  box: boxes[block.slot] ?? null,
+                })
               : block,
           ),
         },
@@ -191,6 +200,10 @@ export function StagePlanEditorPage({
     setState((current) => {
       if (current.kind !== "ready" || selectedSlot === null) return current;
       const area = current.layout.stage ?? NOMINAL_STAGE;
+      const { boxes } = resolveEditorPrintState({
+        layout: current.layout,
+        geometry: printGeometry,
+      });
       history.push(current.layout);
       return {
         ...current,
@@ -198,7 +211,11 @@ export function StagePlanEditorPage({
           stage: current.layout.stage,
           blocks: current.layout.blocks.map((block) =>
             block.slot === selectedSlot
-              ? rotateBlockBy(block, deltaDeg, { area, snap })
+              ? rotateBlockBy(block, deltaDeg, {
+                  area,
+                  snap,
+                  box: boxes[block.slot] ?? null,
+                })
               : block,
           ),
         },
@@ -223,8 +240,16 @@ export function StagePlanEditorPage({
     setState((current) => {
       if (current.kind !== "ready") return current;
       history.push(current.layout);
+      // Boxy v měřítku nového pódia, ne současného.
+      const { boxes } = resolveEditorPrintState({
+        layout: { stage: next, blocks: current.layout.blocks },
+        geometry: printGeometry,
+      });
       // Jediné místo, kde se souřadnice přepočítávají — R6.
-      return { ...current, layout: rescaleForStage(current.layout, next) };
+      return {
+        ...current,
+        layout: rescaleForStage(current.layout, next, boxes),
+      };
     });
   }
 
@@ -255,9 +280,11 @@ export function StagePlanEditorPage({
   const area = state.layout.stage ?? NOMINAL_STAGE;
 
   // Jedno měřítko pro plochu i pro čísla v panelu. Stejná funkce jako renderer (R10).
-  const printScale = printGeometry
-    ? resolvePrintScale({ stage: area, area: printGeometry.area })
-    : null;
+  const editorPrint = resolveEditorPrintState({
+    layout: state.layout,
+    geometry: printGeometry,
+  });
+  const printScale = editorPrint.scale;
 
   const scaleNote = printScale
     ? `SCALE ${formatScale(printScale.mmPerM)}`
@@ -306,6 +333,7 @@ export function StagePlanEditorPage({
             snap={snap}
             printGeometry={printGeometry}
             printScale={printScale}
+            boxes={editorPrint.boxes}
             onSelect={setSelectedSlot}
             onChangeBlock={updateBlock}
             onGestureStart={() =>

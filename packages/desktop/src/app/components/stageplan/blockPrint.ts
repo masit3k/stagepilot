@@ -1,13 +1,24 @@
-import type { StageplanBlock } from "../../../../../../src/domain/model/types";
+import type {
+  StageplanBlock,
+  StageplanBlockSlot,
+  StageplanLayout,
+} from "../../../../../../src/domain/model/types";
 import type { StageplanPrintBox } from "../../../../../../src/domain/pipeline/pdf/buildPdfStageplanPrintModel";
+import type {
+  BoxSizeM,
+  BoxSizesBySlot,
+} from "../../../../../../src/domain/stageplan/layout/blockOps";
 import { computePrintFootprintMm } from "../../../../../../src/domain/stageplan/print/printFootprint";
 import type { StageplanPrintGeometry } from "../../../../../../src/domain/stageplan/print/printMetrics";
-import type { PrintScale } from "../../../../../../src/domain/stageplan/print/printScale";
+import {
+  type PrintScale,
+  resolvePrintScale,
+} from "../../../../../../src/domain/stageplan/print/printScale";
 
 export type BlockPrint = {
   readonly box: StageplanPrintBox;
   /** Rozměr tištěného boxu v metrech — karta se kreslí v něm (R3). */
-  readonly footprint: { readonly widthM: number; readonly depthM: number };
+  readonly footprint: BoxSizeM;
 };
 
 /**
@@ -39,4 +50,30 @@ export function resolveBlockPrint(args: {
       depthM: scale.toM(footprint.heightMm),
     },
   };
+}
+
+export type EditorPrintState = {
+  readonly scale: PrintScale | null;
+  /** Rozměr tištěného boxu podle slotu; blok bez tiskového boxu tu chybí. */
+  readonly boxes: BoxSizesBySlot;
+};
+
+/**
+ * Měřítko a rozměry boxů pro dané rozvržení. Rozměr boxu v metrech závisí na
+ * pódiu, takže volající předává rozvržení s pódiem, pro které se počítá.
+ */
+export function resolveEditorPrintState(args: {
+  readonly layout: StageplanLayout;
+  readonly geometry: StageplanPrintGeometry | null;
+}): EditorPrintState {
+  const { layout, geometry } = args;
+  const scale = geometry
+    ? resolvePrintScale({ stage: layout.stage, area: geometry.area })
+    : null;
+  const boxes: Partial<Record<StageplanBlockSlot, BoxSizeM>> = {};
+  for (const block of layout.blocks) {
+    const print = resolveBlockPrint({ block, geometry, scale });
+    if (print) boxes[block.slot] = print.footprint;
+  }
+  return { scale, boxes };
 }

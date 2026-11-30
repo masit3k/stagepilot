@@ -1,6 +1,8 @@
 import type { StageplanStageSize } from "../../model/types.js";
-import { OVERHANG_TOLERANCE_M } from "../layout/blockOps.js";
 import { NOMINAL_STAGE } from "../layout/defaultLayout.js";
+
+/** Okraj papíru pro staré projekty, kde box mírně přesahuje. Editor ji nepoužívá. */
+export const OVERHANG_TOLERANCE_M = 0.2;
 
 export type PrintArea = {
   readonly widthMm: number;

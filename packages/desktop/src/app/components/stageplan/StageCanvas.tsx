@@ -4,6 +4,7 @@ import type {
   StageplanBlockSlot,
   StageplanStageSize,
 } from "../../../../../../src/domain/model/types";
+import type { BoxSizesBySlot } from "../../../../../../src/domain/stageplan/layout/blockOps";
 import { createStageScale } from "../../../../../../src/domain/stageplan/layout/scale";
 import type { StageplanPrintGeometry } from "../../../../../../src/domain/stageplan/print/printMetrics";
 import type { PrintScale } from "../../../../../../src/domain/stageplan/print/printScale";
@@ -20,6 +21,7 @@ type StageCanvasProps = {
   snap: boolean;
   printGeometry: StageplanPrintGeometry | null;
   printScale: PrintScale | null;
+  boxes: BoxSizesBySlot;
   onSelect: (slot: StageplanBlockSlot | null) => void;
   onChangeBlock: (slot: StageplanBlockSlot, next: StageplanBlock) => void;
   onGestureStart: () => void;
@@ -33,6 +35,7 @@ export function StageCanvas({
   snap,
   printGeometry,
   printScale,
+  boxes,
   onSelect,
   onChangeBlock,
   onGestureStart,
@@ -44,6 +47,7 @@ export function StageCanvas({
     scale,
     area,
     snap,
+    boxes,
     onChange: onChangeBlock,
     onGestureStart,
     onGestureEnd,

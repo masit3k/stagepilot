@@ -1,16 +1,18 @@
 import type { StageplanLayout, StageplanStageSize } from "../../model/types.js";
-import { clampToArea } from "./blockOps.js";
+import { type BoxSizesBySlot, clampToArea } from "./blockOps.js";
 import { NOMINAL_STAGE } from "./defaultLayout.js";
 import { roundM } from "./round.js";
 
 /**
- * Volá se **výhradně** při explicitní změně rozměru pódia, nikdy při načtení.
- * Pozice drží tvar rozestavění, rozměry zón se nemění — na malém pódiu se tedy
- * zóny mohou překrývat, což je pravdivá informace, ne chyba k uklizení.
+ * Volá se **výhradně** při explicitní změně rozměru pódia, nikdy při načtení;
+ * jde o gesto uživatele, takže přepočet pozic neporušuje „editor nepřepisuje
+ * pozice sám". Zóny se nečtou ani nemění. Boxy musí volající spočítat v měřítku
+ * **nového** pódia; bez boxu bloku se drží jen střed.
  */
 export function rescaleForStage(
   layout: StageplanLayout,
   nextStage: StageplanStageSize | null,
+  boxes: BoxSizesBySlot,
 ): StageplanLayout {
   const from = layout.stage ?? NOMINAL_STAGE;
   const to = nextStage ?? NOMINAL_STAGE;
@@ -25,6 +27,7 @@ export function rescaleForStage(
         centerYM: roundM(block.centerYM * scaleY),
       },
       to,
+      boxes[block.slot] ?? null,
     ),
   );
 
