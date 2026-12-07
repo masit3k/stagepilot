@@ -9,3 +9,5 @@ export * from "./StagePlanEditorPage";
 export * from "./SettingsPage";
 export * from "./LibraryBandsPage";
 export * from "./LibraryBandFormPage";
+export * from "./LibraryMusiciansPage";
+export * from "./LibraryMusicianFormPage";

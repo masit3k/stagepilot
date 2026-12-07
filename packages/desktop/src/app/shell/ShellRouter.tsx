@@ -2,6 +2,8 @@ import {
   ChooseProjectTypePage,
   LibraryBandFormPage,
   LibraryBandsPage,
+  LibraryMusicianFormPage,
+  LibraryMusiciansPage,
   NewEventProjectPage,
   NewGenericProjectPage,
   ProjectInputsPage,
@@ -14,7 +16,9 @@ import {
 import type { BandOption, NavigationGuard, ProjectSummary } from "./types";
 import {
   NEW_BAND_ROUTE_SEGMENT,
+  NEW_MUSICIAN_ROUTE_SEGMENT,
   matchLibraryBandDetailPath,
+  matchLibraryMusicianDetailPath,
   matchProjectEventPath,
   matchProjectGenericPath,
   matchProjectInputsPath,
@@ -61,6 +65,7 @@ export function ShellRouter({
   const stageplanProjectId = matchProjectStageplanPath(pathname);
   const previewProjectId = matchProjectPreviewPath(pathname);
   const libraryBandDetailId = matchLibraryBandDetailPath(pathname);
+  const libraryMusicianDetailId = matchLibraryMusicianDetailPath(pathname);
   const editOrigin = new URLSearchParams(search).get("from");
   const editFromPath = new URLSearchParams(search).get("fromPath");
 
@@ -167,6 +172,20 @@ export function ShellRouter({
   }
   if (pathname === "/library" || pathname === "/library/bands") {
     return <LibraryBandsPage navigate={navigate} registerNavigationGuard={registerNavigationGuard} />;
+  }
+  if (pathname === "/library/musicians") {
+    return <LibraryMusiciansPage navigate={navigate} registerNavigationGuard={registerNavigationGuard} />;
+  }
+  if (libraryMusicianDetailId) {
+    const musicianId = libraryMusicianDetailId === NEW_MUSICIAN_ROUTE_SEGMENT ? null : libraryMusicianDetailId;
+    return (
+      <LibraryMusicianFormPage
+        key={libraryMusicianDetailId}
+        musicianId={musicianId}
+        navigate={navigate}
+        registerNavigationGuard={registerNavigationGuard}
+      />
+    );
   }
   if (libraryBandDetailId) {
     const bandId = libraryBandDetailId === NEW_BAND_ROUTE_SEGMENT ? null : libraryBandDetailId;

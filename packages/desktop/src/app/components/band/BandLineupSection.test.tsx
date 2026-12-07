@@ -100,4 +100,35 @@ describe("BandLineupSection", () => {
 
     expect(renderSection(state)).toContain("No back vocals");
   });
+
+  it("offers New musician in the empty library state", () => {
+    const html = renderToStaticMarkup(
+      <BandLineupSection
+        form={createEmptyBandForm()}
+        musicians={[]}
+        errors={[]}
+        canSing={canSing}
+        onChange={vi.fn()}
+        onAddMusician={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain("No musicians in your library yet");
+    expect(html).toContain(">New musician<");
+  });
+
+  it("keeps the empty state without an action when no callback is given", () => {
+    const html = renderToStaticMarkup(
+      <BandLineupSection
+        form={createEmptyBandForm()}
+        musicians={[]}
+        errors={[]}
+        canSing={canSing}
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain("No musicians in your library yet");
+    expect(html).not.toContain("New musician");
+  });
 });

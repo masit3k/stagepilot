@@ -209,7 +209,7 @@ export async function saveBandDraft(
   }
 }
 
-function toJsonFile(value: unknown): string {
+export function toJsonFile(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 

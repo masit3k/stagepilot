@@ -148,6 +148,7 @@ export function LibraryBandFormPage({
         errors={errors}
         canSing={context ? context.canSing : cannotSing}
         onChange={setForm}
+        onAddMusician={() => navigate("/library/musicians/new")}
       />
       <BandRolesSection
         form={form}

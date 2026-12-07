@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Inbox } from "../../components/ui/icons";
 import { useToast } from "../../components/ui/toast/useToast";
+import { LibraryTabs } from "../components/library/LibraryTabs";
 import {
   type BandListItem,
   describeApiError,
@@ -15,8 +16,8 @@ type BandListState =
   | { readonly kind: "error"; readonly message: string };
 
 /**
- * `/library` (R12): s jedinou entitou nemá rozcestník smysl, Library je
- * rovnou seznam kapel. Muzikanti si při svém specu přidají vlastní záložku.
+ * `/library` je seznam kapel; záložky vedou na seznam muzikantů (plán editoru
+ * muzikanta, Ruling 20).
  */
 export function LibraryBandsPage({
   navigate,
@@ -58,6 +59,7 @@ export function LibraryBandsPage({
 
   return (
     <section className="panel">
+      <LibraryTabs active="bands" navigate={navigate} />
       <div className="panel__header">
         <h2>Bands</h2>
         <button type="button" className="button-primary" onClick={openNewBand}>
